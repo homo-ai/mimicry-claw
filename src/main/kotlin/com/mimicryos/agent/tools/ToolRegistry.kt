@@ -52,9 +52,58 @@ class ToolRegistry {
     } }
 }
 
+/** Count non-overlapping occurrences of [needle] in [haystack]. */
+private fun countOccurrences(haystack: String, needle: String): Int {
+    if (needle.isEmpty()) return 0
+    var count = 0
+    var idx = haystack.indexOf(needle)
+    while (idx >= 0) {
+        count++
+        idx = haystack.indexOf(needle, idx + needle.length)
+    }
+    return count
+}
+
 private fun resolvePath(context: ToolUseContext, path: String): java.io.File {
     val file = java.io.File(path)
     return if (file.isAbsolute) file else java.io.File(context.options.cwd ?: System.getProperty("user.dir"), path)
+}
+
+/**
+ * Translate a glob pattern into an anchored regular expression.
+ *
+ * Built character by character rather than via Regex.escape(): Regex.escape() wraps the
+ * whole pattern in \Q...\E, which would defeat any later wildcard substitution.
+ *
+ *   "**/"  -> (?:.*/)?   zero or more path segments (also matches zero)
+ *   "**"   -> .*         anything
+ *   "*"    -> [^/]*      within a single segment
+ *   "?"    -> [^/]       single character within a segment
+ */
+private fun globToRegex(pattern: String): Regex {
+    val sb = StringBuilder("^")
+    var i = 0
+    while (i < pattern.length) {
+        val c = pattern[i]
+        when {
+            c == '*' && i + 1 < pattern.length && pattern[i + 1] == '*' -> {
+                if (i + 2 < pattern.length && pattern[i + 2] == '/') {
+                    sb.append("(?:.*/)?")
+                    i += 3
+                } else {
+                    sb.append(".*")
+                    i += 2
+                }
+                continue
+            }
+            c == '*' -> sb.append("[^/]*")
+            c == '?' -> sb.append("[^/]")
+            else -> sb.append(Regex.escape(c.toString()))
+        }
+        i++
+    }
+    sb.append("$")
+    return Regex(sb.toString())
 }
 
 object BashTool : Tool<BashInput, BashOutput> {
@@ -81,7 +130,12 @@ object BashTool : Tool<BashInput, BashOutput> {
     override suspend fun call(args: BashInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<BashOutput> {
         return try {
             val timeoutMs = args.timeout?.toLong() ?: 60_000L
-            val process = ProcessBuilder(args.command.split(" "))
+            val shellCommand = if (System.getProperty("os.name").lowercase().contains("windows")) {
+                listOf("cmd", "/c", args.command)
+            } else {
+                listOf("/bin/sh", "-c", args.command)
+            }
+            val process = ProcessBuilder(shellCommand)
                 .directory(java.io.File(context.options.cwd ?: System.getProperty("user.dir")))
                 .redirectErrorStream(false)
                 .start()
@@ -95,6 +149,8 @@ object BashTool : Tool<BashInput, BashOutput> {
 
             val completed = process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
             if (!completed) {
+                // With a shell wrapper, destroying only the shell can leave children running.
+                process.descendants().forEach { it.destroyForcibly() }
                 process.destroyForcibly()
                 ToolResult(BashOutput("", "Timeout after ${timeoutMs}ms", -1, true))
             } else {
@@ -203,13 +259,18 @@ object FileWriteTool : Tool<FileWriteInput, FileWriteOutput> {
             file.writeText(args.content)
             ToolResult(FileWriteOutput(true))
         } catch (e: Exception) {
-            ToolResult(FileWriteOutput(false))
+            ToolResult(FileWriteOutput(false, e.message ?: e.toString()))
         }
     }
     override suspend fun description(input: FileWriteInput, options: DescriptionOptions): String = "Write a file"
     override fun mapToolResultToToolResultBlockParam(content: FileWriteOutput, toolUseID: String): ToolResultBlockParam =
         ToolResultBlockParam(
-            listOf(ResultContent.Text(if (content.success) "File written" else "Failed to write file")),
+            listOf(
+                ResultContent.Text(
+                    if (content.success) "File written"
+                    else "Failed to write file: ${content.error ?: "unknown error"}",
+                ),
+            ),
             isError = !content.success,
         )
     override fun prompt(options: PromptOptions): String = "Write files to the filesystem"
@@ -251,13 +312,26 @@ object FileEditTool : Tool<FileEditInput, FileEditOutput> {
             if (!content.contains(args.old_string)) {
                 return ToolResult(FileEditOutput(false, listOf("Error: old_string not found in file")))
             }
+            if (!args.replace_all) {
+                val occurrences = countOccurrences(content, args.old_string)
+                if (occurrences > 1) {
+                    return ToolResult(
+                        FileEditOutput(
+                            false,
+                            listOf("Error: old_string appears $occurrences times in file; provide a more specific match or set replace_all=true"),
+                        ),
+                    )
+                }
+            }
             val newContent = if (args.replace_all) {
                 content.replace(args.old_string, args.new_string)
             } else {
                 content.replaceFirst(args.old_string, args.new_string)
             }
             file.writeText(newContent)
-            val diffs = listOf("Replaced in ${args.file_path}")
+            val beforeLines = content.lines().size
+            val afterLines = newContent.lines().size
+            val diffs = listOf("Replaced in ${args.file_path} ($beforeLines -> $afterLines lines)")
             ToolResult(FileEditOutput(true, diffs))
         } catch (e: Exception) {
             ToolResult(FileEditOutput(false, listOf("Error: ${e.message}")))
@@ -323,14 +397,6 @@ object GlobTool : Tool<GlobInput, GlobOutput> {
     override fun toAutoClassifierInput(input: GlobInput): Any = input.pattern
     override fun isConcurrencySafe(input: GlobInput): Boolean = true
     override fun isReadOnly(input: GlobInput): Boolean = true
-    private fun globToRegex(pattern: String): Regex {
-        val escaped = Regex.escape(pattern)
-            .replace("\\*\\*", "§DOUBLESTAR§")
-            .replace("\\*", "[^/]*")
-            .replace("§DOUBLESTAR§", ".*")
-            .replace("\\?", ".")
-        return Regex("^$escaped$")
-    }
 }
 
 object GrepTool : Tool<GrepInput, GrepOutput> {
@@ -355,30 +421,54 @@ object GrepTool : Tool<GrepInput, GrepOutput> {
     override fun getToolUseSummary(input: GrepInput): String = "${input.pattern} in ${input.path}"
     override suspend fun call(args: GrepInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<GrepOutput> {
         return try {
-            val regex = try { Regex(args.pattern) } catch (e: Exception) { return ToolResult(GrepOutput(emptyList())) }
+            val regex = try {
+                Regex(args.pattern)
+            } catch (e: Exception) {
+                return ToolResult(
+                    GrepOutput(
+                        emptyList(),
+                        "Invalid pattern: ${args.pattern} (${e.message ?: e::class.simpleName})",
+                    ),
+                )
+            }
             val baseDir = resolvePath(context, args.path)
             if (!baseDir.exists() || !baseDir.isDirectory) {
-                return ToolResult(GrepOutput(emptyList()))
+                return ToolResult(
+                    GrepOutput(emptyList(), "Path does not exist or is not a directory: ${args.path}"),
+                )
+            }
+            val includePattern = args.include?.let { include ->
+                try {
+                    globToRegex(include)
+                } catch (e: Exception) {
+                    return ToolResult(GrepOutput(emptyList(), "Invalid include pattern: $include"))
+                }
             }
             val matches = mutableListOf<String>()
-            val includeRegex = args.include?.let { Regex(it) }
             baseDir.walkTopDown().filter { it.isFile }.forEach { file ->
-                if (includeRegex != null && !includeRegex.matches(file.name)) return@forEach
+                if (includePattern != null && !includePattern.matches(file.name)) return@forEach
                 try {
                     file.readLines().forEachIndexed { lineNum, line ->
                         if (regex.containsMatchIn(line)) {
                             matches.add("${file.absolutePath}:${lineNum + 1}:${line.trim()}")
                         }
                     }
-                } catch (e: Exception) { /* skip binary files */ }
+                } catch (e: Exception) { /* skip unreadable/binary files */ }
             }
             ToolResult(GrepOutput(matches))
         } catch (e: Exception) {
-            ToolResult(GrepOutput(emptyList()))
+            ToolResult(GrepOutput(emptyList(), e.message ?: e.toString()))
         }
     }
     override suspend fun description(input: GrepInput, options: DescriptionOptions): String = "Search for a pattern"
-    override fun mapToolResultToToolResultBlockParam(content: GrepOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.matches.joinToString("\n"))))
+    override fun mapToolResultToToolResultBlockParam(content: GrepOutput, toolUseID: String): ToolResultBlockParam {
+        val text = when {
+            content.error != null -> "Grep error: ${content.error}"
+            content.matches.isEmpty() -> "No matches"
+            else -> content.matches.joinToString("\n")
+        }
+        return ToolResultBlockParam(listOf(ResultContent.Text(text)), isError = content.error != null)
+    }
     override fun prompt(options: PromptOptions): String = "Search for patterns in files"
     override fun userFacingName(input: GrepInput): String = "Grep"
     override fun toAutoClassifierInput(input: GrepInput): Any = "${input.pattern} in ${input.path}"
@@ -389,9 +479,9 @@ object GrepTool : Tool<GrepInput, GrepOutput> {
 object AgentTool : Tool<AgentInput, AgentOutput> {
     override val name = "Agent"
     override val inputSchema = object : ToolInputSchema {}
-    override suspend fun call(args: AgentInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<AgentOutput> = ToolResult(AgentOutput("", "", ""))
+    override suspend fun call(args: AgentInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<AgentOutput> = ToolResult(AgentOutput("", "", "", error = "Tool 'Agent' is not implemented yet"))
     override suspend fun description(input: AgentInput, options: DescriptionOptions): String = "Launch a subagent"
-    override fun mapToolResultToToolResultBlockParam(content: AgentOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.result)))
+    override fun mapToolResultToToolResultBlockParam(content: AgentOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: content.result)), isError = content.error != null)
     override fun prompt(options: PromptOptions): String = "Launch subagents for complex tasks"
     override fun userFacingName(input: AgentInput): String = "Agent"
     override fun toAutoClassifierInput(input: AgentInput): Any = input.description
@@ -400,9 +490,9 @@ object AgentTool : Tool<AgentInput, AgentOutput> {
 object TaskOutputTool : Tool<TaskOutputInput, TaskOutputOutput> {
     override val name = "TaskOutput"
     override val inputSchema = object : ToolInputSchema {}
-    override suspend fun call(args: TaskOutputInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<TaskOutputOutput> = ToolResult(TaskOutputOutput("", "", emptyList()))
+    override suspend fun call(args: TaskOutputInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<TaskOutputOutput> = ToolResult(TaskOutputOutput("", "", emptyList(), error = "Tool 'TaskOutput' is not implemented yet"))
     override suspend fun description(input: TaskOutputInput, options: DescriptionOptions): String = "Get task output"
-    override fun mapToolResultToToolResultBlockParam(content: TaskOutputOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.output)))
+    override fun mapToolResultToToolResultBlockParam(content: TaskOutputOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: content.output)), isError = content.error != null)
     override fun prompt(options: PromptOptions): String = "Get output from background tasks"
     override fun userFacingName(input: TaskOutputInput): String = "TaskOutput"
     override fun toAutoClassifierInput(input: TaskOutputInput): Any = input.task_id
@@ -411,9 +501,9 @@ object TaskOutputTool : Tool<TaskOutputInput, TaskOutputOutput> {
 object TaskStopTool : Tool<TaskStopInput, TaskStopOutput> {
     override val name = "TaskStop"
     override val inputSchema = object : ToolInputSchema {}
-    override suspend fun call(args: TaskStopInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<TaskStopOutput> = ToolResult(TaskStopOutput(true))
+    override suspend fun call(args: TaskStopInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<TaskStopOutput> = ToolResult(TaskStopOutput(false, error = "Tool 'TaskStop' is not implemented yet"))
     override suspend fun description(input: TaskStopInput, options: DescriptionOptions): String = "Stop a task"
-    override fun mapToolResultToToolResultBlockParam(content: TaskStopOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text("Task stopped")))
+    override fun mapToolResultToToolResultBlockParam(content: TaskStopOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: "Task stopped")), isError = content.error != null)
     override fun prompt(options: PromptOptions): String = "Stop running tasks"
     override fun userFacingName(input: TaskStopInput): String = "TaskStop"
     override fun toAutoClassifierInput(input: TaskStopInput): Any = input.task_id
@@ -467,9 +557,9 @@ object TodoWriteTool : Tool<TodoWriteInput, TodoWriteOutput> {
 object SkillTool : Tool<SkillInput, SkillOutput> {
     override val name = "Skill"
     override val inputSchema = object : ToolInputSchema {}
-    override suspend fun call(args: SkillInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<SkillOutput> = ToolResult(SkillOutput("", emptyList()))
+    override suspend fun call(args: SkillInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<SkillOutput> = ToolResult(SkillOutput("", emptyList(), error = "Tool 'Skill' is not implemented yet"))
     override suspend fun description(input: SkillInput, options: DescriptionOptions): String = "Use a skill"
-    override fun mapToolResultToToolResultBlockParam(content: SkillOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.content)))
+    override fun mapToolResultToToolResultBlockParam(content: SkillOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: content.content)), isError = content.error != null)
     override fun prompt(options: PromptOptions): String = "Access specialized skills"
     override fun userFacingName(input: SkillInput): String = "Skill"
     override fun toAutoClassifierInput(input: SkillInput): Any = input.skill_name
@@ -478,9 +568,9 @@ object SkillTool : Tool<SkillInput, SkillOutput> {
 object EnterPlanModeTool : Tool<EnterPlanModeInput, EnterPlanModeOutput> {
     override val name = "EnterPlanMode"
     override val inputSchema = object : ToolInputSchema {}
-    override suspend fun call(args: EnterPlanModeInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<EnterPlanModeOutput> = ToolResult(EnterPlanModeOutput(true))
+    override suspend fun call(args: EnterPlanModeInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<EnterPlanModeOutput> = ToolResult(EnterPlanModeOutput(false, error = "Tool 'EnterPlanMode' is not implemented yet"))
     override suspend fun description(input: EnterPlanModeInput, options: DescriptionOptions): String = "Enter plan mode"
-    override fun mapToolResultToToolResultBlockParam(content: EnterPlanModeOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text("Entered plan mode")))
+    override fun mapToolResultToToolResultBlockParam(content: EnterPlanModeOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: "Entered plan mode")), isError = content.error != null)
     override fun prompt(options: PromptOptions): String = "Enter plan mode for complex tasks"
     override fun userFacingName(input: EnterPlanModeInput): String = "EnterPlanMode"
     override fun toAutoClassifierInput(input: EnterPlanModeInput): Any = input.prompt
@@ -489,9 +579,9 @@ object EnterPlanModeTool : Tool<EnterPlanModeInput, EnterPlanModeOutput> {
 object ExitPlanModeV2Tool : Tool<ExitPlanModeInput, ExitPlanModeOutput> {
     override val name = "ExitPlanMode"
     override val inputSchema = object : ToolInputSchema {}
-    override suspend fun call(args: ExitPlanModeInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<ExitPlanModeOutput> = ToolResult(ExitPlanModeOutput(true, ""))
+    override suspend fun call(args: ExitPlanModeInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<ExitPlanModeOutput> = ToolResult(ExitPlanModeOutput(false, "", error = "Tool 'ExitPlanMode' is not implemented yet"))
     override suspend fun description(input: ExitPlanModeInput, options: DescriptionOptions): String = "Exit plan mode"
-    override fun mapToolResultToToolResultBlockParam(content: ExitPlanModeOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.plan)))
+    override fun mapToolResultToToolResultBlockParam(content: ExitPlanModeOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: content.plan)), isError = content.error != null)
     override fun prompt(options: PromptOptions): String = "Exit plan mode"
     override fun userFacingName(input: ExitPlanModeInput): String = "ExitPlanMode"
     override fun toAutoClassifierInput(input: ExitPlanModeInput): Any = input.plan
@@ -563,9 +653,9 @@ object WebFetchTool : Tool<WebFetchInput, WebFetchOutput> {
 object WebSearchTool : Tool<WebSearchInput, WebSearchOutput> {
     override val name = "WebSearch"
     override val inputSchema = object : ToolInputSchema {}
-    override suspend fun call(args: WebSearchInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<WebSearchOutput> = ToolResult(WebSearchOutput(emptyList()))
+    override suspend fun call(args: WebSearchInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<WebSearchOutput> = ToolResult(WebSearchOutput(emptyList(), error = "Tool 'WebSearch' is not implemented yet"))
     override suspend fun description(input: WebSearchInput, options: DescriptionOptions): String = "Search the web"
-    override fun mapToolResultToToolResultBlockParam(content: WebSearchOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.results.joinToString("\n"))))
+    override fun mapToolResultToToolResultBlockParam(content: WebSearchOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: content.results.joinToString("\n"))), isError = content.error != null)
     override fun prompt(options: PromptOptions): String = "Search the web"
     override fun userFacingName(input: WebSearchInput): String = "WebSearch"
     override fun toAutoClassifierInput(input: WebSearchInput): Any = input.query
@@ -575,9 +665,9 @@ object WebSearchTool : Tool<WebSearchInput, WebSearchOutput> {
 object AskUserQuestionTool : Tool<AskUserQuestionInput, AskUserQuestionOutput> {
     override val name = "AskUserQuestion"
     override val inputSchema = object : ToolInputSchema {}
-    override suspend fun call(args: AskUserQuestionInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<AskUserQuestionOutput> = ToolResult(AskUserQuestionOutput("", emptyList()))
+    override suspend fun call(args: AskUserQuestionInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<AskUserQuestionOutput> = ToolResult(AskUserQuestionOutput("", emptyList(), error = "Tool 'AskUserQuestion' is not implemented yet"))
     override suspend fun description(input: AskUserQuestionInput, options: DescriptionOptions): String = "Ask user a question"
-    override fun mapToolResultToToolResultBlockParam(content: AskUserQuestionOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.answer)))
+    override fun mapToolResultToToolResultBlockParam(content: AskUserQuestionOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: content.answer)), isError = content.error != null)
     override fun prompt(options: PromptOptions): String = "Ask questions to the user"
     override fun userFacingName(input: AskUserQuestionInput): String = "AskUserQuestion"
     override fun requiresUserInteraction(): Boolean = true
@@ -680,9 +770,9 @@ object NotebookEditTool : Tool<NotebookEditInput, NotebookEditOutput> {
 object LSPTool : Tool<LSPInput, LSPOutput> {
     override val name = "LSP"
     override val inputSchema = object : ToolInputSchema {}
-    override suspend fun call(args: LSPInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<LSPOutput> = ToolResult(LSPOutput(emptyList()))
+    override suspend fun call(args: LSPInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<LSPOutput> = ToolResult(LSPOutput(emptyList(), error = "Tool 'LSP' is not implemented yet"))
     override suspend fun description(input: LSPInput, options: DescriptionOptions): String = "LSP query"
-    override fun mapToolResultToToolResultBlockParam(content: LSPOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.results.joinToString("\n"))))
+    override fun mapToolResultToToolResultBlockParam(content: LSPOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: content.results.joinToString("\n"))), isError = content.error != null)
     override fun prompt(options: PromptOptions): String = "Language Server Protocol"
     override fun userFacingName(input: LSPInput): String = "LSP"
     override fun toAutoClassifierInput(input: LSPInput): Any = input.command
@@ -691,9 +781,9 @@ object LSPTool : Tool<LSPInput, LSPOutput> {
 object ConfigTool : Tool<ConfigInput, ConfigOutput> {
     override val name = "Config"
     override val inputSchema = object : ToolInputSchema {}
-    override suspend fun call(args: ConfigInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<ConfigOutput> = ToolResult(ConfigOutput("", ""))
+    override suspend fun call(args: ConfigInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<ConfigOutput> = ToolResult(ConfigOutput("", "", error = "Tool 'Config' is not implemented yet"))
     override suspend fun description(input: ConfigInput, options: DescriptionOptions): String = "Update config"
-    override fun mapToolResultToToolResultBlockParam(content: ConfigOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.value)))
+    override fun mapToolResultToToolResultBlockParam(content: ConfigOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: content.value)), isError = content.error != null)
     override fun prompt(options: PromptOptions): String = "Update configuration"
     override fun userFacingName(input: ConfigInput): String = "Config"
     override fun toAutoClassifierInput(input: ConfigInput): Any = "${input.key}=${input.value}"
@@ -926,9 +1016,9 @@ object ToolSearchTool : Tool<ToolSearchInput, ToolSearchOutput> {
 object EnterWorktreeTool : Tool<EnterWorktreeInput, EnterWorktreeOutput> {
     override val name = "EnterWorktree"
     override val inputSchema = object : ToolInputSchema {}
-    override suspend fun call(args: EnterWorktreeInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<EnterWorktreeOutput> = ToolResult(EnterWorktreeOutput(true, ""))
+    override suspend fun call(args: EnterWorktreeInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<EnterWorktreeOutput> = ToolResult(EnterWorktreeOutput(false, "", error = "Tool 'EnterWorktree' is not implemented yet"))
     override suspend fun description(input: EnterWorktreeInput, options: DescriptionOptions): String = "Enter worktree"
-    override fun mapToolResultToToolResultBlockParam(content: EnterWorktreeOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.path)))
+    override fun mapToolResultToToolResultBlockParam(content: EnterWorktreeOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: content.path)), isError = content.error != null)
     override fun prompt(options: PromptOptions): String = "Enter git worktree"
     override fun userFacingName(input: EnterWorktreeInput): String = "EnterWorktree"
     override fun toAutoClassifierInput(input: EnterWorktreeInput): Any = input.path
@@ -937,9 +1027,9 @@ object EnterWorktreeTool : Tool<EnterWorktreeInput, EnterWorktreeOutput> {
 object ExitWorktreeTool : Tool<ExitWorktreeInput, ExitWorktreeOutput> {
     override val name = "ExitWorktree"
     override val inputSchema = object : ToolInputSchema {}
-    override suspend fun call(args: ExitWorktreeInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<ExitWorktreeOutput> = ToolResult(ExitWorktreeOutput(true))
+    override suspend fun call(args: ExitWorktreeInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<ExitWorktreeOutput> = ToolResult(ExitWorktreeOutput(false, error = "Tool 'ExitWorktree' is not implemented yet"))
     override suspend fun description(input: ExitWorktreeInput, options: DescriptionOptions): String = "Exit worktree"
-    override fun mapToolResultToToolResultBlockParam(content: ExitWorktreeOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text("Exited worktree")))
+    override fun mapToolResultToToolResultBlockParam(content: ExitWorktreeOutput, toolUseID: String): ToolResultBlockParam = ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: "Exited worktree")), isError = content.error != null)
     override fun prompt(options: PromptOptions): String = "Exit worktree"
     override fun userFacingName(input: ExitWorktreeInput): String = "ExitWorktree"
     override fun toAutoClassifierInput(input: ExitWorktreeInput): Any = ""
@@ -950,44 +1040,44 @@ data class BashOutput(val stdout: String, val stderr: String = "", val exitCode:
 data class FileReadInput(val file_path: String, val offset: Int? = null, val limit: Int? = null)
 data class FileReadOutput(val content: String, val lines: List<String> = emptyList())
 data class FileWriteInput(val file_path: String, val content: String)
-data class FileWriteOutput(val success: Boolean)
+data class FileWriteOutput(val success: Boolean, val error: String? = null)
 data class FileEditInput(val file_path: String, val old_string: String, val new_string: String, val replace_all: Boolean = false)
 data class FileEditOutput(val success: Boolean, val diffs: List<String> = emptyList())
 data class GlobInput(val pattern: String, val path: String = ".")
 data class GlobOutput(val files: List<String>)
 data class GrepInput(val pattern: String, val path: String = ".", val include: String? = null)
-data class GrepOutput(val matches: List<String>)
+data class GrepOutput(val matches: List<String>, val error: String? = null)
 data class AgentInput(val description: String, val prompt: String, val model: String? = null, val agent_type: String? = null, val subagent_type: String? = null)
-data class AgentOutput(val agentId: String, val model: String, val result: String, val usage: List<String> = emptyList())
+data class AgentOutput(val agentId: String, val model: String, val result: String, val usage: List<String> = emptyList(), val error: String? = null)
 data class TaskOutputInput(val task_id: String, val block: Boolean = false, val timeout: Int = 30000)
-data class TaskOutputOutput(val output: String, val status: String, val messages: List<String> = emptyList())
+data class TaskOutputOutput(val output: String, val status: String, val messages: List<String> = emptyList(), val error: String? = null)
 data class TaskStopInput(val task_id: String, val reason: String = "")
-data class TaskStopOutput(val success: Boolean)
+data class TaskStopOutput(val success: Boolean, val error: String? = null)
 data class TodoWriteInput(val todos: List<TodoItem>)
 data class TodoWriteOutput(val success: Boolean, val count: Int = 0, val error: String? = null)
 @Serializable
 data class TodoItem(val content: String, val status: String = "pending", val activeForm: String = "")
 data class SkillInput(val skill_name: String, val args: Map<String, String> = emptyMap())
-data class SkillOutput(val content: String, val scripts: List<String> = emptyList())
+data class SkillOutput(val content: String, val scripts: List<String> = emptyList(), val error: String? = null)
 data class EnterPlanModeInput(val prompt: String, val plan: String = "")
-data class EnterPlanModeOutput(val entered: Boolean)
+data class EnterPlanModeOutput(val entered: Boolean, val error: String? = null)
 data class ExitPlanModeInput(val plan: String)
-data class ExitPlanModeOutput(val success: Boolean, val plan: String)
+data class ExitPlanModeOutput(val success: Boolean, val plan: String, val error: String? = null)
 data class WebFetchInput(val url: String, val prompt: String = "", val timeout: Int = 30000)
 data class WebFetchOutput(val content: String, val metadata: Map<String, String> = emptyMap(), val error: String? = null)
 data class WebSearchInput(val query: String, val max_results: Int = 10)
-data class WebSearchOutput(val results: List<WebSearchResult>)
+data class WebSearchOutput(val results: List<WebSearchResult>, val error: String? = null)
 data class WebSearchResult(val title: String, val url: String, val snippet: String)
 data class AskUserQuestionInput(val question: String, val options: List<String> = emptyList(), val header: String = "")
-data class AskUserQuestionOutput(val answer: String, val answers: List<String> = emptyList())
+data class AskUserQuestionOutput(val answer: String, val answers: List<String> = emptyList(), val error: String? = null)
 data class BriefInput(val content: String)
 data class BriefOutput(val content: String)
 data class NotebookEditInput(val notebook_path: String, val cell_id: String? = null, val new_source: String)
 data class NotebookEditOutput(val success: Boolean)
 data class LSPInput(val command: String, val language: String, val path: String? = null, val pattern: String? = null)
-data class LSPOutput(val results: List<String>)
+data class LSPOutput(val results: List<String>, val error: String? = null)
 data class ConfigInput(val key: String, val value: String)
-data class ConfigOutput(val key: String, val value: String)
+data class ConfigOutput(val key: String, val value: String, val error: String? = null)
 data class TaskCreateInput(val subject: String, val description: String = "", val activeForm: String = "")
 data class TaskCreateOutput(val task_id: String, val todos: List<TodoItem> = emptyList(), val error: String? = null)
 data class TaskGetInput(val task_id: String)
@@ -1010,6 +1100,6 @@ data class ReadMcpResourceOutput(val content: String, val found: Boolean = true,
 data class ToolSearchInput(val query: String)
 data class ToolSearchOutput(val tools: List<String>)
 data class EnterWorktreeInput(val path: String, val branch: String? = null)
-data class EnterWorktreeOutput(val success: Boolean, val path: String)
+data class EnterWorktreeOutput(val success: Boolean, val path: String, val error: String? = null)
 data class ExitWorktreeInput(val confirm: Boolean = false)
-data class ExitWorktreeOutput(val success: Boolean)
+data class ExitWorktreeOutput(val success: Boolean, val error: String? = null)

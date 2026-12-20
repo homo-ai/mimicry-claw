@@ -17,9 +17,6 @@ gui/publish/
 # Gradle
 .gradle/
 build/
-gradle/
-gradlew
-gradlew.bat
 *.gradle~
 *.gradle.bak
 
@@ -67,3 +64,6 @@ log/
 # OS
 .DS_Store
 Thumbs.db
+
+# Gradle wrapper must be committed for reproducible builds; override the *.jar rules above.
+!gradle/wrapper/gradle-wrapper.jar

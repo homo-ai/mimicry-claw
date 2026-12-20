@@ -34,13 +34,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Compile Kotlin
-        run: gradle --no-daemon --stacktrace compileKotlin
+        run: ./gradlew --no-daemon --stacktrace compileKotlin
 
       - name: Run tests
-        run: gradle --no-daemon --stacktrace test
+        run: ./gradlew --no-daemon --stacktrace test
 
       - name: Build fat JAR
-        run: gradle --no-daemon --stacktrace fatJar
+        run: ./gradlew --no-daemon --stacktrace fatJar
 
       - name: Verify JAR (help)
         run: |
