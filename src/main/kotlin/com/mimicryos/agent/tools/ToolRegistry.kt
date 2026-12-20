@@ -72,13 +72,15 @@ private fun resolvePath(context: ToolUseContext, path: String): java.io.File {
 /**
  * Translate a glob pattern into an anchored regular expression.
  *
- * Built character by character rather than via Regex.escape(): Regex.escape() wraps the
- * whole pattern in \Q...\E, which would defeat any later wildcard substitution.
+ * Built character by character rather than via Regex.escape(), because Regex.escape()
+ * wraps the whole pattern in a quote-escape block, which would defeat any later
+ * wildcard substitution.
  *
- *   "**/"  -> (?:.*/)?   zero or more path segments (also matches zero)
- *   "**"   -> .*         anything
- *   "*"    -> [^/]*      within a single segment
- *   "?"    -> [^/]       single character within a segment
+ * Mapping (written out to avoid embedding a comment-terminator in this doc):
+ *   - a double-star followed by a slash  -> an optional any-depth path prefix
+ *   - a double-star                      -> matches anything
+ *   - a single star                      -> matches within one path segment
+ *   - a question mark                    -> matches one character in a segment
  */
 private fun globToRegex(pattern: String): Regex {
     val sb = StringBuilder("^")
