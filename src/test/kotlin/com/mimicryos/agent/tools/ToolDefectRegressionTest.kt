@@ -257,7 +257,9 @@ class ToolDefectRegressionTest {
             )
 
             val missingPath = GrepTool.call(GrepInput("TODO", path = "does-not-exist"), context, allow, parent).data
-            assertNotNull(missingPath.error, "missing search path must produce an error")
+            // assertTrue (not assertNotNull) so the test body's last expression is Unit;
+            // JUnit 5 silently skips @Test methods whose inferred return type is non-Unit.
+            assertTrue(missingPath.error != null, "missing search path must produce an error")
         } finally {
             dir.deleteRecursively()
         }
