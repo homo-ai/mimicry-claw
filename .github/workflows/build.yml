@@ -39,6 +39,38 @@ jobs:
       - name: Run tests
         run: ./gradlew --no-daemon --stacktrace test
 
+      - name: Summarize test results
+        if: always()
+        run: |
+          set -euo pipefail
+          dir=build/test-results/test
+          if [ ! -d "$dir" ]; then
+            echo "No test results directory at $dir"; exit 1
+          fi
+          echo "== JUnit XML aggregate =="
+          python3 - "$dir" <<'PY'
+          import glob, sys, xml.etree.ElementTree as ET
+          d = sys.argv[1]
+          files = sorted(glob.glob(d + "/*.xml"))
+          tests = failures = errors = skipped = 0
+          for f in files:
+              r = ET.parse(f).getroot()
+              tests += int(r.get("tests", 0))
+              failures += int(r.get("failures", 0))
+              errors += int(r.get("errors", 0))
+              skipped += int(r.get("skipped", 0))
+          print(f"classes={len(files)} tests={tests} failures={failures} errors={errors} skipped={skipped}")
+          # Name the regression suite's cases so they are visible in the run log.
+          for f in files:
+              if "ToolDefectRegressionTest" in f:
+                  r = ET.parse(f).getroot()
+                  print(f"ToolDefectRegressionTest cases={r.get('tests')} failures={r.get('failures')} errors={r.get('errors')}")
+                  for c in r.findall("testcase"):
+                      print(f"  - {c.get('name')}")
+          if failures or errors:
+              sys.exit(1)
+          PY
+
       - name: Build fat JAR
         run: ./gradlew --no-daemon --stacktrace fatJar
 
