@@ -124,7 +124,7 @@ class ToolDefectRegressionTest {
             // platform's temp-dir normalization so the assertion stays about matching.
             val relative = result.files.map { path ->
                 val p = java.nio.file.Paths.get(path).normalize()
-                java.nio.file.Paths.get(dir.path).normalize().relativize(p).toString.replace('\\', '/')
+                java.nio.file.Paths.get(dir.path).normalize().relativize(p).toString().replace('\\', '/')
             }.sorted()
             assertEquals(listOf("src/main/A.kt", "src/main/B.kt"), relative)
         } finally {
@@ -342,18 +342,5 @@ class ToolDefectRegressionTest {
         assertFalse(enabled.contains("Config"))
         assertFalse(enabled.contains("EnterWorktree"))
         assertTrue(enabled.contains("Bash"))
-    }
-
-    // ---------- helpers ----------
-
-    /**
-     * globToRegex is private on the tool object. Reflection is used here rather than
-     * widening the API, because the behaviour under test is the pattern semantics.
-     */
-    private fun globToRegex(pattern: String): Regex {
-        val method = GlobTool::class.java.getDeclaredMethod("globToRegex", String::class.java)
-        method.isAccessible = true
-        @Suppress("UNCHECKED_CAST")
-        return method.invoke(GlobTool, pattern) as Regex
     }
 }

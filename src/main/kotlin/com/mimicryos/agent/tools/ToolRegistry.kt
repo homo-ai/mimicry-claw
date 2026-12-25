@@ -81,8 +81,11 @@ private fun resolvePath(context: ToolUseContext, path: String): java.io.File {
  *   - a double-star                      -> matches anything
  *   - a single star                      -> matches within one path segment
  *   - a question mark                    -> matches one character in a segment
+ *
+ * internal (not public) so the test source set can exercise the pattern semantics
+ * directly; it is still module-internal and not part of the public API.
  */
-private fun globToRegex(pattern: String): Regex {
+internal fun globToRegex(pattern: String): Regex {
     val sb = StringBuilder("^")
     var i = 0
     while (i < pattern.length) {
