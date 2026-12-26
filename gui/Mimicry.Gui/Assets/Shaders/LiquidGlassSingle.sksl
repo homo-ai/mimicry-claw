@@ -290,12 +290,12 @@ float3 getTextureDispersion(float2 coord, float mixRate, float2 offsetDip, float
     float3 blurRgb;
     if (useDisp) {
         blurRgb = float3(
-            unpremulRgb(u_blurredBg.eval(coord + offR)).r,
-            unpremulRgb(u_blurredBg.eval(coord + offG)).g,
-            unpremulRgb(u_blurredBg.eval(coord + offB)).b
+            unpremulRgb(sample(u_blurredBg, coord + offR)).r,
+            unpremulRgb(sample(u_blurredBg, coord + offG)).g,
+            unpremulRgb(sample(u_blurredBg, coord + offB)).b
         );
     } else {
-        blurRgb = unpremulRgb(u_blurredBg.eval(coord + offG));
+        blurRgb = unpremulRgb(sample(u_blurredBg, coord + offG));
     }
 
     if (mixRate >= 0.999) {
@@ -305,12 +305,12 @@ float3 getTextureDispersion(float2 coord, float mixRate, float2 offsetDip, float
     float3 bgRgb;
     if (useDisp) {
         bgRgb = float3(
-            unpremulRgb(u_bg.eval(coord + offR)).r,
-            unpremulRgb(u_bg.eval(coord + offG)).g,
-            unpremulRgb(u_bg.eval(coord + offB)).b
+            unpremulRgb(sample(u_bg, coord + offR)).r,
+            unpremulRgb(sample(u_bg, coord + offG)).g,
+            unpremulRgb(sample(u_bg, coord + offB)).b
         );
     } else {
-        bgRgb = unpremulRgb(u_bg.eval(coord + offG));
+        bgRgb = unpremulRgb(sample(u_bg, coord + offG));
     }
     return mix(bgRgb, blurRgb, mixRate);
 }
@@ -336,7 +336,7 @@ half4 main(float2 coord) {
     // Fast path for flat interior beyond refraction/rim band (1 texture fetch, zero SDF gradient calls!)
     float darkBand = u_darkEdgeWidth + max(u_darkEdgeSoftness, 0.5 / max(u_dpr, 1.0)) + 2.0 / max(u_dpr, 1.0);
     if (edgeFactor <= 0.0 && nmerged > darkBand) {
-        float3 flatRgb = unpremulRgb(u_blurredBg.eval(coord));
+        float3 flatRgb = unpremulRgb(sample(u_blurredBg, coord));
         flatRgb = mix(flatRgb, u_tint.rgb, u_tint.a * 0.8);
         return half4(half3(flatRgb), 1.0);
     }
@@ -389,7 +389,7 @@ half4 main(float2 coord) {
 
     float3 outRgb;
     if (edgeFactor <= 0.0) {
-        outRgb = unpremulRgb(u_blurredBg.eval(coord));
+        outRgb = unpremulRgb(sample(u_blurredBg, coord));
         outRgb = mix(outRgb, u_tint.rgb, u_tint.a * 0.8);
     } else {
         float edgeH = clamp(nmerged / max(u_refThickness, 1e-4), 0.0, 1.0);
