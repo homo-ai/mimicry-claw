@@ -489,6 +489,7 @@ class MimicryApplicationService(
                 contextManager = components.contextManager,
                 customSystemPrompt = buildSystemPrompt(task),
                 mcpClients = components.mcpManager.getClients(),
+                mcpResources = components.mcpManager.getResources(),
             )
         )
     }

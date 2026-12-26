@@ -359,6 +359,7 @@ class QueryEngine(val config: QueryEngineConfig) {
         val requestExecutor: (suspend (APIRequest, ModelProvider) -> APIResponse)? = null,
         val hookManager: HookManager? = null,
         val contextManager: ContextManager? = null,
+        val mcpResources: Map<String, List<ServerResource>> = emptyMap(),
     )
     data class SubmitOptions(val uuid: String? = null, val isMeta: Boolean = false, val replayUserMessages: Boolean = false, val includePartialMessages: Boolean = false)
     data class TaskBudget(val total: Int)
@@ -377,7 +378,7 @@ class MessageStream(private val engine: QueryEngine, private val prompt: String,
         val messages = engine.getMessages().toMutableList()
         messages.add(userMessage)
         val systemPrompt = engine.config.customSystemPrompt ?: "You are a helpful AI assistant."
-        val toolUseContext = ToolUseContext(options = ToolOptions(mainLoopModel = engine.config.mainLoopModel, tools = engine.config.tools, thinkingConfig = engine.config.thinkingConfig, agentDefinitions = AgentDefinitionsResult(engine.config.agents, engine.config.agents), isNonInteractiveSession = true, cwd = engine.config.cwd), abortController = engine.abortController, readFileState = engine.config.readFileCache, getAppState = engine.config.getAppState, setAppState = engine.config.setAppState, messages = messages)
+        val toolUseContext = ToolUseContext(options = ToolOptions(mainLoopModel = engine.config.mainLoopModel, tools = engine.config.tools, thinkingConfig = engine.config.thinkingConfig, agentDefinitions = AgentDefinitionsResult(engine.config.agents, engine.config.agents), isNonInteractiveSession = true, cwd = engine.config.cwd, mcpClients = engine.config.mcpClients, mcpResources = engine.config.mcpResources), abortController = engine.abortController, readFileState = engine.config.readFileCache, getAppState = engine.config.getAppState, setAppState = engine.config.setAppState, messages = messages)
         val result = engine.runAgentLoop(messages, systemPrompt, engine.config.canUseTool, toolUseContext)
         lastResult = result
         return result.messages

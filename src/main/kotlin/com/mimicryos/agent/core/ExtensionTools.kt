@@ -6,6 +6,14 @@ import com.mimicryos.agent.hooks.HookResult
 import com.mimicryos.agent.plan.PlanModeManager
 import com.mimicryos.agent.skills.SkillManager
 import com.mimicryos.agent.subagent.SubagentManager
+import com.mimicryos.agent.tools.AgentInput
+import com.mimicryos.agent.tools.AgentOutput
+import com.mimicryos.agent.tools.EnterPlanModeInput
+import com.mimicryos.agent.tools.EnterPlanModeOutput
+import com.mimicryos.agent.tools.ExitPlanModeInput
+import com.mimicryos.agent.tools.ExitPlanModeOutput
+import com.mimicryos.agent.tools.SkillInput
+import com.mimicryos.agent.tools.SkillOutput
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.supervisorScope
