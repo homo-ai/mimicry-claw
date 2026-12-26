@@ -496,16 +496,14 @@ class MimicryApplicationService(
     private fun buildSystemPrompt(task: TaskInfo): String {
         val sb = StringBuilder()
         sb.append("You are Mimicry, a coding assistant working in ")
-        sb.append(config.projectDir).append(".
-")
+            .append(config.projectDir)
+            .append(".\n")
         val skillPrompt = try { components.skillManager.buildPrompt() } catch (e: Exception) { "" }
-        if (skillPrompt.isNotBlank()) sb.append('
-').append(skillPrompt).append('
-')
+        if (skillPrompt.isNotBlank()) {
+            sb.append("\n").append(skillPrompt).append("\n")
+        }
         if (config.permissionMode == "plan") {
-            sb.append("
-Plan mode is active: gather information with read-only tools and present a plan before any file changes.
-")
+            sb.append("\nPlan mode is active: gather information with read-only tools and present a plan before any file changes.\n")
         }
         return sb.toString()
     }
