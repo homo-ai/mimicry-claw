@@ -1,0 +1,108 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:glass="using:Mimicry.Gui.Glass"
+        x:Class="Mimicry.Gui.Views.GlassLabWindow"
+        Title="Glass Lab — Liquid Glass 实验" Width="1280" Height="800"
+        Background="#0B0B12">
+  <Grid>
+    <!-- Rich, moving background: refraction and dispersion are only visible against it. -->
+    <Canvas Name="BackdropCanvas" ClipToBounds="True">
+      <Canvas.Background>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Color="#101528" Offset="0" />
+          <GradientStop Color="#2A1740" Offset="0.5" />
+          <GradientStop Color="#0E1A2E" Offset="1" />
+        </LinearGradientBrush>
+      </Canvas.Background>
+      <Ellipse Name="BlobA" Width="660" Height="660" Canvas.Left="-140" Canvas.Top="-160">
+        <Ellipse.Fill>
+          <RadialGradientBrush>
+            <GradientStop Color="#C060F0FF" Offset="0" />
+            <GradientStop Color="#00606FF0" Offset="1" />
+          </RadialGradientBrush>
+        </Ellipse.Fill>
+      </Ellipse>
+      <Ellipse Name="BlobB" Width="720" Height="720" Canvas.Left="520" Canvas.Top="120">
+        <Ellipse.Fill>
+          <RadialGradientBrush>
+            <GradientStop Color="#B0FF4FD8" Offset="0" />
+            <GradientStop Color="#00FF4FD8" Offset="1" />
+          </RadialGradientBrush>
+        </Ellipse.Fill>
+      </Ellipse>
+      <Ellipse Name="BlobC" Width="560" Height="560" Canvas.Left="220" Canvas.Top="380">
+        <Ellipse.Fill>
+          <RadialGradientBrush>
+            <GradientStop Color="#A04FFFC0" Offset="0" />
+            <GradientStop Color="#004FFFC0" Offset="1" />
+          </RadialGradientBrush>
+        </Ellipse.Fill>
+      </Ellipse>
+    </Canvas>
+
+    <Grid ColumnDefinitions="286,*,330" Margin="20">
+      <!-- Glass sidebar -->
+      <glass:GlassPanel Grid.Column="0" Name="SidebarPanel" Preset="Clear"
+                        CornerRadius="26" Smoothing="1" Margin="0,0,14,0">
+        <StackPanel Margin="18,20" Spacing="8">
+          <TextBlock Text="◈ MIMICRY" Foreground="#F0EEF6" FontSize="12" Opacity="0.7" />
+          <TextBlock Text="Work" Foreground="White" FontSize="17" FontWeight="SemiBold" Margin="0,6,0,6" />
+          <TextBlock Text="Projects" Foreground="#E6E6F0" FontSize="14" Margin="0,4" />
+          <TextBlock Text="Activity" Foreground="#E6E6F0" FontSize="14" Margin="0,4" />
+          <TextBlock Text="Automations" Foreground="#E6E6F0" FontSize="14" Margin="0,4" />
+          <TextBlock Text="Library" Foreground="#E6E6F0" FontSize="14" Margin="0,4" />
+          <TextBlock Text="Settings" Foreground="#E6E6F0" FontSize="14" Margin="0,4" />
+          <TextBlock Text="玻璃上 12px 中文可读性测试：这是一段正文，用来验证对比度是否足够。"
+                     Foreground="#D8D8E6" FontSize="12" TextWrapping="Wrap" Margin="0,14,0,0" />
+        </StackPanel>
+      </glass:GlassPanel>
+
+      <!-- Glass work card -->
+      <glass:GlassPanel Grid.Column="1" Name="CardPanel" Preset="Clear"
+                        CornerRadius="30" Smoothing="1">
+        <StackPanel Margin="26" Spacing="14">
+          <TextBlock Text="Runtime 初始化修复" Foreground="White" FontSize="24" FontWeight="SemiBold" />
+          <TextBlock Text="拖动右侧滑杆观察折射、色散与边缘高光的变化。"
+                     Foreground="#DDE0EC" FontSize="13" TextWrapping="Wrap" />
+          <Border Height="1" Background="#33FFFFFF" Margin="0,6" />
+          <TextBlock Text="执行计划 · 4 步" Foreground="#CFC8FF" FontSize="13" FontWeight="SemiBold" />
+          <TextBlock Text="✓ 检查项目结构        已完成 · 0.3s" Foreground="#CFEFD6" FontSize="13" />
+          <TextBlock Text="✓ 读取 Runtime.kt     已完成 · 0.1s" Foreground="#CFEFD6" FontSize="13" />
+          <TextBlock Text="◉ 修复初始化流程      进行中 · 2.6s" Foreground="#FFF0B8" FontSize="13" />
+          <TextBlock Text="○ 运行测试并验证结果  待执行" Foreground="#C9C9D8" FontSize="13" />
+          <Border Height="1" Background="#33FFFFFF" Margin="0,6" />
+          <TextBlock Text="&gt; Task :runtime:compileKotlin&#10;&gt; Task :runtime:test&#10;BUILD SUCCESSFUL in 3s"
+                     Foreground="#B9F5C8" FontFamily="Consolas, monospace" FontSize="12.5" />
+        </StackPanel>
+      </glass:GlassPanel>
+
+      <!-- Controls: solid so the sliders themselves stay readable -->
+      <Border Grid.Column="2" Name="ControlsHost" Background="#E61B1B26" CornerRadius="16" Padding="16">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="6">
+            <TextBlock Text="材质参数" Foreground="White" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6" />
+
+            <TextBlock Name="LblTint" Text="Tint 透明度" Foreground="#C9C9D8" FontSize="12" />
+            <Slider Name="TintSlider" Minimum="0" Maximum="80" Value="0" />
+            <TextBlock Name="LblDisp" Text="色散" Foreground="#C9C9D8" FontSize="12" />
+            <Slider Name="DispersionSlider" Minimum="0" Maximum="24" Value="7" />
+            <TextBlock Name="LblRefr" Text="折射距离" Foreground="#C9C9D8" FontSize="12" />
+            <Slider Name="RefractionSlider" Minimum="0" Maximum="0.2" Value="0.05" />
+            <TextBlock Name="LblIor" Text="折射率" Foreground="#C9C9D8" FontSize="12" />
+            <Slider Name="IorSlider" Minimum="1" Maximum="1.8" Value="1.40" />
+            <TextBlock Name="LblFres" Text="边缘高光" Foreground="#C9C9D8" FontSize="12" />
+            <Slider Name="FresnelSlider" Minimum="0" Maximum="0.8" Value="0.20" />
+            <TextBlock Name="LblRadius" Text="圆角" Foreground="#C9C9D8" FontSize="12" />
+            <Slider Name="RadiusSlider" Minimum="0" Maximum="60" Value="26" />
+
+            <CheckBox Name="OpticsToggle" Content="启用真实光学（关闭则实色降级）"
+                      Foreground="#C9C9D8" IsChecked="True" Margin="0,10,0,0" />
+
+            <TextBlock Name="DiagText" Text="—" Foreground="#9AA0B4" FontSize="11"
+                       TextWrapping="Wrap" Margin="0,10,0,0" />
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

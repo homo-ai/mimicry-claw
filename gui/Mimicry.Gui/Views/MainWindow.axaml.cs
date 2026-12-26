@@ -62,6 +62,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private void GlassLabClicked(object? sender, RoutedEventArgs e)
+    {
+        var lab = new GlassLabWindow();
+        lab.Show(this);
+    }
+
     private void CloseClicked(object? sender, RoutedEventArgs e) => Close();
     private void MinimizeClicked(object? sender, RoutedEventArgs e) => RequestWindowState(WindowState.Minimized, "minimize");
     private void MaximizeClicked(object? sender, RoutedEventArgs e)
