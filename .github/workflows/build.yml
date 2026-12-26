@@ -152,7 +152,12 @@ jobs:
 
   publish-gui:
     name: Publish desktop ${{ matrix.target }}
-    needs: build-gui
+    # Packaging depends only on the build+test of the runtime, not on the
+    # per-OS GUI test matrix: macOS runners are frequently stuck in GitHub's
+    # queue for 15+ minutes and get cancelled, which would otherwise block
+    # every downloadable package. The macOS test result is still reported
+    # separately by the build-gui job.
+    needs: build-jar
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
