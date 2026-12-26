@@ -4,12 +4,15 @@ import com.mimicryos.agent.app.AppFactory
 import com.mimicryos.agent.app.MimicryApplicationService
 import com.mimicryos.agent.app.TaskRequest
 import com.mimicryos.agent.app.TaskRunStatus
+import com.mimicryos.agent.app.AppConfig
 import com.mimicryos.agent.context.ContextManager
 import com.mimicryos.agent.core.*
+import com.mimicryos.agent.hooks.Hook
 import com.mimicryos.agent.hooks.HookContext
 import com.mimicryos.agent.hooks.HookManager
 import com.mimicryos.agent.hooks.HookResult
 import com.mimicryos.agent.mcp.MCPManager
+import com.mimicryos.agent.mcp.MCPServerConfig
 import com.mimicryos.agent.plan.PlanModeManager
 import com.mimicryos.agent.provider.APIRequest
 import com.mimicryos.agent.provider.APIResponse
@@ -87,7 +90,7 @@ class P1DefectRegressionTest {
     // ---------- B9: hooks and plan mode actually gate execution ----------
 
     @Test
-    fun `B9 PRE_TOOL_USE hook can block a tool call`() {
+    fun `B9 PRE_TOOL_USE hook can block a tool call`() = runBlocking {
         val hookManager = HookManager()
         var blocked = false
         hookManager.register(
