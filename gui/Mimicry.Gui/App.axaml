@@ -1,47 +1,127 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Mimicry.Gui.App" RequestedThemeVariant="Light">
+  <Application.Resources>
+    <!-- Semantic design tokens. Light and Dark are tuned independently;
+         they are never a simple inversion of each other. -->
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <Color x:Key="CanvasBackground">#F3F6FA</Color>
+          <Color x:Key="NavSurface">#EDF2F8</Color>
+          <Color x:Key="ElevatedSurface">#FFFFFF</Color>
+          <Color x:Key="StatusSurface">#EAF0F7</Color>
+          <Color x:Key="PrimaryText">#1F2A3C</Color>
+          <Color x:Key="SecondaryText">#607086</Color>
+          <Color x:Key="MutedText">#8A97A8</Color>
+          <Color x:Key="Border">#DCE4EE</Color>
+          <Color x:Key="Separator">#E5EBF3</Color>
+          <Color x:Key="Accent">#2E6BFF</Color>
+          <Color x:Key="AccentForeground">#FFFFFF</Color>
+          <Color x:Key="Focus">#2E6BFF</Color>
+          <Color x:Key="Success">#28A745</Color>
+          <Color x:Key="Warning">#FFC107</Color>
+          <Color x:Key="Danger">#DC3545</Color>
+          <Color x:Key="Info">#17A2B8</Color>
+          <Color x:Key="StatusAccent">#1F2A3C</Color>
+          <Color x:Key="NavSelectedFill">#D6E2FA</Color>
+          <Color x:Key="NavSelectedText">#1F2A3C</Color>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <Color x:Key="CanvasBackground">#0E1420</Color>
+          <Color x:Key="NavSurface">#16202E</Color>
+          <Color x:Key="ElevatedSurface">#1C2736</Color>
+          <Color x:Key="StatusSurface">#141E2B</Color>
+          <Color x:Key="PrimaryText">#E6EDF5</Color>
+          <Color x:Key="SecondaryText">#A9B7C9</Color>
+          <Color x:Key="MutedText">#7E8EA3</Color>
+          <Color x:Key="Border">#2A3748</Color>
+          <Color x:Key="Separator">#232E3E</Color>
+          <Color x:Key="Accent">#4D8BFF</Color>
+          <Color x:Key="AccentForeground">#0E1420</Color>
+          <Color x:Key="Focus">#4D8BFF</Color>
+          <Color x:Key="Success">#3DDC84</Color>
+          <Color x:Key="Warning">#FFC107</Color>
+          <Color x:Key="Danger">#FF6B6B</Color>
+          <Color x:Key="Info">#48C9D8</Color>
+          <Color x:Key="StatusAccent">#4D8BFF</Color>
+          <Color x:Key="NavSelectedFill">#2A3A55</Color>
+          <Color x:Key="NavSelectedText">#E6EDF5</Color>
+        </ResourceDictionary>
+      </ResourceDictionary>
+
+      <SolidBorderBrush x:Key="CanvasBackgroundBrush" Color="{DynamicResource CanvasBackground}" />
+      <SolidBorderBrush x:Key="NavSurfaceBrush" Color="{DynamicResource NavSurface}" />
+      <SolidBorderBrush x:Key="ElevatedSurfaceBrush" Color="{DynamicResource ElevatedSurface}" />
+      <SolidBorderBrush x:Key="StatusSurfaceBrush" Color="{DynamicResource StatusSurface}" />
+      <SolidBorderBrush x:Key="PrimaryTextBrush" Color="{DynamicResource PrimaryText}" />
+      <SolidBorderBrush x:Key="SecondaryTextBrush" Color="{DynamicResource SecondaryText}" />
+      <SolidBorderBrush x:Key="MutedTextBrush" Color="{DynamicResource MutedText}" />
+      <SolidBorderBrush x:Key="BorderBrush" Color="{DynamicResource Border}" />
+      <SolidBorderBrush x:Key="SeparatorBrush" Color="{DynamicResource Separator}" />
+      <SolidBorderBrush x:Key="AccentBrush" Color="{DynamicResource Accent}" />
+      <SolidBorderBrush x:Key="AccentForegroundBrush" Color="{DynamicResource AccentForeground}" />
+      <SolidBorderBrush x:Key="FocusBrush" Color="{DynamicResource Focus}" />
+      <SolidBorderBrush x:Key="SuccessBrush" Color="{DynamicResource Success}" />
+      <SolidBorderBrush x:Key="WarningBrush" Color="{DynamicResource Warning}" />
+      <SolidBorderBrush x:Key="DangerBrush" Color="{DynamicResource Danger}" />
+      <SolidBorderBrush x:Key="InfoBrush" Color="{DynamicResource Info}" />
+      <SolidBorderBrush x:Key="StatusAccentBrush" Color="{DynamicResource StatusAccent}" />
+      <SolidBorderBrush x:Key="NavSelectedFillBrush" Color="{DynamicResource NavSelectedFill}" />
+      <SolidBorderBrush x:Key="NavSelectedTextBrush" Color="{DynamicResource NavSelectedText}" />
+
+      <Style Selector="Window">
+        <Setter Property="FontFamily" Value="Inter, Segoe UI, sans-serif" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Background" Value="{DynamicResource CanvasBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+      </Style>
+      <Style Selector="Button">
+        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="Padding" Value="12,7" />
+      </Style>
+      <Style Selector="Button.nav">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="10,7" />
+      </Style>
+      <Style Selector="Button.nav IsSelected">
+        <Setter Property="Background" Value="{DynamicResource NavSelectedFillBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource NavSelectedTextBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+      </Style>
+      <Style Selector="Border.card">
+        <Setter Property="Background" Value="{DynamicResource ElevatedSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="16" />
+      </Style>
+      <Style Selector="TextBlock.caption">
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="FontSize" Value="12" />
+      </Style>
+      <Style Selector="TextBlock.heading">
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+      </Style>
+      <Style Selector="Button.traffic">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="MinWidth" Value="16" />
+        <Setter Property="MinHeight" Value="16" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      </Style>
+    </ResourceDictionary>
+  </Application.Resources>
   <Application.Styles>
     <FluentTheme />
-    <Style Selector="Window">
-      <Setter Property="FontFamily" Value="Inter, Segoe UI, sans-serif" />
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="Background" Value="#F3F6FA" />
-      <Setter Property="Foreground" Value="#243248" />
-    </Style>
-    <Style Selector="Button">
-      <Setter Property="CornerRadius" Value="7" />
-      <Setter Property="Padding" Value="12,7" />
-    </Style>
-    <Style Selector="Button.nav">
-      <Setter Property="HorizontalContentAlignment" Value="Left" />
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0" />
-    </Style>
-    <Style Selector="Border.card">
-      <Setter Property="Background" Value="#FCFDFE" />
-      <Setter Property="BorderBrush" Value="#DFE6EF" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="12" />
-      <Setter Property="Padding" Value="16" />
-    </Style>
-    <Style Selector="TextBlock.caption">
-      <Setter Property="Foreground" Value="#607086" />
-      <Setter Property="FontSize" Value="12" />
-    </Style>
-    <Style Selector="TextBlock.heading">
-      <Setter Property="FontSize" Value="22" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-    </Style>
-    <Style Selector="Button.traffic">
-      <Setter Property="Width" Value="16" />
-      <Setter Property="Height" Value="16" />
-      <Setter Property="MinWidth" Value="16" />
-      <Setter Property="MinHeight" Value="16" />
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="BorderBrush" Value="#28000000" />
-    </Style>
   </Application.Styles>
 </Application>

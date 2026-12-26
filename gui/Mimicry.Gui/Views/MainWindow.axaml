@@ -73,6 +73,8 @@
             </MenuItem>
           </Menu>
           <TextBlock Grid.Column="3" Text="{Binding ConnectionStatus}" Classes="caption" VerticalAlignment="Center" MaxWidth="300" TextTrimming="CharacterEllipsis" />
+          <Button Grid.Column="3" Content="{Binding IsDarkTheme, StringFormat='{}⚙ {0}'}" ToolTip.Tip="Toggle light/dark theme"
+                  Command="{Binding ThemeToggleCommand}" Margin="8,0,0,0" Padding="8,2" HorizontalAlignment="Right" />
         </Grid>
       </Border>
       <Border Grid.Row="1" Background="#F9FBFD" BorderBrush="#DFE6EF" BorderThickness="0,0,0,1" Padding="14,8">
@@ -91,16 +93,26 @@
       <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
         <Grid Name="BodyGrid" MinWidth="740" RowDefinitions="*,5,220">
           <Grid Grid.Row="0" ColumnDefinitions="180,5,*,5,250">
-            <Border Grid.Column="0" Background="#EDF2F8" Padding="12">
+            <Border Grid.Column="0" Background="{DynamicResource NavSurfaceBrush}" Padding="8">
               <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Spacing="6">
-                  <TextBlock Text="WORKSPACE" Classes="caption" Margin="10,10,0,8" />
-                  <Button Classes="nav" Content="Overview" Command="{Binding NavigateCommand}" CommandParameter="Overview" />
-                  <Button Classes="nav" Content="Conversation" Command="{Binding NavigateCommand}" CommandParameter="Conversation" />
-                  <Button Classes="nav" Content="Tool Activity" Command="{Binding NavigateCommand}" CommandParameter="Tool Activity" />
-                  <TextBlock Text="SESSIONS" Classes="caption" Margin="10,20,0,8" />
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Mimicry" FontWeight="SemiBold" Margin="8,12,8,10" />
+                  <ToggleButton Classes="nav" Content="Work" IsChecked="{Binding IsWork, Mode=OneWay}"
+                                  Command="{Binding NavigateCommand}" CommandParameter="Work" />
+                  <ToggleButton Classes="nav" Content="Projects" IsChecked="{Binding IsProjects, Mode=OneWay}"
+                                  Command="{Binding NavigateCommand}" CommandParameter="Projects" />
+                  <ToggleButton Classes="nav" Content="Activity" IsChecked="{Binding IsActivity, Mode=OneWay}"
+                                  Command="{Binding NavigateCommand}" CommandParameter="Activity" />
+                  <ToggleButton Classes="nav" Content="Automations" IsChecked="{Binding IsAutomations, Mode=OneWay}"
+                                  Command="{Binding NavigateCommand}" CommandParameter="Automations" />
+                  <ToggleButton Classes="nav" Content="Library" IsChecked="{Binding IsLibrary, Mode=OneWay}"
+                                  Command="{Binding NavigateCommand}" CommandParameter="Library" />
+                  <ToggleButton Classes="nav" Content="Settings" IsChecked="{Binding IsSettings, Mode=OneWay}"
+                                  Command="{Binding NavigateCommand}" CommandParameter="Settings" />
+                  <Separator Margin="8,10" />
+                  <TextBlock Text="SESSIONS" Classes="caption" Margin="10,6,8,4" />
                   <ListBox Name="SessionsList" ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession, Mode=TwoWay}"
-                           Background="Transparent" BorderThickness="0" MinHeight="70" MaxHeight="400">
+                           Background="Transparent" BorderThickness="0" MinHeight="70" MaxHeight="260">
                     <ListBox.ItemTemplate>
                       <DataTemplate>
                         <StackPanel Spacing="3">
@@ -110,7 +122,7 @@
                       </DataTemplate>
                     </ListBox.ItemTemplate>
                   </ListBox>
-                  <Button Content="Resume selected" Command="{Binding ResumeSessionCommand}" />
+                  <Button Content="Resume selected" Command="{Binding ResumeSessionCommand}" Margin="6" />
                   <TextBlock Text="Select a session and resume to load its history." TextWrapping="Wrap" Classes="caption" Margin="8" />
                 </StackPanel>
               </ScrollViewer>
@@ -119,6 +131,30 @@
             <Grid Grid.Column="2" RowDefinitions="*,Auto" Margin="18,14">
               <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid>
+                  <StackPanel IsVisible="{Binding IsWork}" Spacing="14">
+                    <TextBlock Text="Work" Classes="heading" />
+                    <TextBlock Text="Work is the primary object. Focus, Parallel, Swarm, Monitor and Review are runtime-driven views." Classes="caption" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel IsVisible="{Binding IsProjects}" Spacing="14">
+                    <TextBlock Text="Projects" Classes="heading" />
+                    <TextBlock Text="Project pages (Overview, Files & Structure, Architecture, Git, Build & Test, Verification Profile, Memory & Rules) are not yet wired to the runtime." Classes="caption" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel IsVisible="{Binding IsActivity}" Spacing="14">
+                    <TextBlock Text="Activity" Classes="heading" />
+                    <TextBlock Text="A unified, filterable event timeline is not yet wired to the runtime." Classes="caption" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel IsVisible="{Binding IsAutomations}" Spacing="14">
+                    <TextBlock Text="Automations" Classes="heading" />
+                    <TextBlock Text="Automation editor is not integrated." Classes="caption" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel IsVisible="{Binding IsLibrary}" Spacing="14">
+                    <TextBlock Text="Library" Classes="heading" />
+                    <TextBlock Text="Skills, Tools, Hooks, MCP Servers and Agent Profiles are not yet surfaced here." Classes="caption" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel IsVisible="{Binding IsSettings}" Spacing="14">
+                    <TextBlock Text="Settings" Classes="heading" />
+                    <TextBlock Text="Connection, credentials and layout preferences are not yet wired." Classes="caption" TextWrapping="Wrap" />
+                  </StackPanel>
                   <StackPanel IsVisible="{Binding IsOverview}" Spacing="14">
                     <TextBlock Text="Overview" Classes="heading" />
                     <TextBlock Text="A workspace connected to your existing Mimicry runtime." TextWrapping="Wrap" Classes="caption" />
@@ -256,9 +292,17 @@
           </Border>
         </Grid>
       </ScrollViewer>
-      <Border Grid.Row="3" Background="#EAF0F7" Padding="12,7">
+      <Border Grid.Row="3" Background="{DynamicResource StatusSurfaceBrush}" Padding="12,7">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Name="NoticeText" Text="{Binding Notice}" Classes="caption" TextWrapping="Wrap" />
+          <StackPanel Spacing="4" Orientation="Horizontal">
+            <TextBlock Name="NoticeText" Text="{Binding Notice}" Classes="caption" TextWrapping="Wrap" />
+            <TextBlock Text="|" Classes="caption" Foreground="{StaticResource StatusAccent}" />
+            <TextBlock Text="{Binding ConnectionStatus}" Classes="caption" TextWrapping="Wrap" />
+            <TextBlock Text="|" Classes="caption" Foreground="{StaticResource StatusAccent}" />
+            <TextBlock Text="{Binding PendingPermissionCount, StringFormat='{}{0} pending approvals'}" Classes="caption" />
+            <TextBlock Text="|" Classes="caption" Foreground="{StaticResource StatusAccent}" />
+            <TextBlock Text="{Binding RuntimeId, StringFormat='{}runtime {0}'}" Classes="caption" />
+          </StackPanel>
           <Button Grid.Column="1" Content="Output panel" Command="{Binding ToggleBottomCommand}" Padding="8,3" Margin="8,0,0,0" />
         </Grid>
       </Border>

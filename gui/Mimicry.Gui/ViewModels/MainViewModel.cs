@@ -70,6 +70,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public IAsyncRelayCommand<PermissionItem> DenyCommand { get; }
     public IRelayCommand<string> NavigateCommand { get; }
     public IRelayCommand ToggleBottomCommand { get; }
+    public IRelayCommand ThemeToggleCommand { get; }
 
     private string _connectionStatus = "Disconnected · runtime not discovered";
     public string ConnectionStatus { get => _connectionStatus; private set => SetProperty(ref _connectionStatus, value); }
@@ -115,6 +116,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsConversation => CurrentPage == "Conversation";
     public bool IsActivity => CurrentPage == "Tool Activity";
     private bool _bottomVisible = true;
+    private bool _isDarkTheme = false;
+    public bool IsDarkTheme { get => _isDarkTheme; set { if (SetProperty(ref _isDarkTheme, value)) ThemeChanged?.Invoke(this, value); } }
+    public event EventHandler<bool>? ThemeChanged;
+    public static readonly string[] NavPages = { "Work", "Projects", "Activity", "Automations", "Library", "Settings" };
+    public bool IsWork => CurrentPage == "Work" || CurrentPage == "Overview" || CurrentPage == "Conversation" || CurrentPage == "Tool Activity";
+    public bool IsProjects => CurrentPage == "Projects";
+    public bool IsActivity => CurrentPage == "Activity";
+    public bool IsAutomations => CurrentPage == "Automations";
+    public bool IsLibrary => CurrentPage == "Library";
+    public bool IsSettings => CurrentPage == "Settings";
     public bool BottomVisible { get => _bottomVisible; set => SetProperty(ref _bottomVisible, value); }
     private string _planText = "No plan reported by the runtime.";
     public string PlanText { get => _planText; private set => SetProperty(ref _planText, value); }
