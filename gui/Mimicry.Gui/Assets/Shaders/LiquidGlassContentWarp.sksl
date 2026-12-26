@@ -1,3 +1,9 @@
+// SkiaSharp 2.88 SkSL has no built-in smoothstep; scalar polyfill.
+float smoothstep(float e0, float e1, float x) {
+    float t = clamp((x - e0) / max(e1 - e0, 0.000001), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
 // Apple iOS 27 _UILiquidLensView Selected Content Warp Shader (SkSL)
 // Faithful port of sdegenaar/liquid_glass_widgets/shaders/lens_content_warp.frag:
 //   - Regularized circular-dome inward displacement (-17.5pt across 11.2pt bevel, 0.5 ovalization)

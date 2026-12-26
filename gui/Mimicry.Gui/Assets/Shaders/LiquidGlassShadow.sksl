@@ -1,3 +1,9 @@
+// SkiaSharp 2.88 SkSL has no built-in smoothstep; scalar polyfill.
+float smoothstep(float e0, float e1, float x) {
+    float t = clamp((x - e0) / max(e1 - e0, 0.000001), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
 // Liquid Glass Pre-Backdrop SDF Cast Shadow Shader (SkSL)
 // Matches iyinchao/liquid-glass-studio fragment-bg.glsl cast shadow for 1..8 shapes with smin fusion.
 // Rendered BEFORE the backdrop snapshot so glass refraction & blur naturally capture the cast shadow.

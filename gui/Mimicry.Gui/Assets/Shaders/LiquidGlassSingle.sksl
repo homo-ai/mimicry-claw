@@ -1,3 +1,9 @@
+// SkiaSharp 2.88 SkSL has no built-in smoothstep; scalar polyfill.
+float smoothstep(float e0, float e1, float x) {
+    float t = clamp((x - e0) / max(e1 - e0, 0.000001), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
 // Liquid Glass Single-Shape Physical Optics Shader (SkSL)
 // 1:1 faithful port of iyinchao/liquid-glass-studio:
 //   - Apple G2 cubic continuous corner SDF (continuousRoundedRectSDF)

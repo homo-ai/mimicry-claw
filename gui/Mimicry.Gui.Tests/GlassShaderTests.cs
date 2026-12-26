@@ -18,9 +18,13 @@ public class GlassShaderTests
     {
         LiquidGlassShaderRegistry.EnsureLoaded();
 
-        Assert.True(
-            LiquidGlassShaderRegistry.Single is not null,
-            "SkSL compile error(s): " + (LiquidGlassShaderRegistry.CompilationErrors ?? "<none reported>"));
+        static string Ok(object? v) => v is null ? "FAIL" : "ok";
+        string report =
+            $"single={Ok(LiquidGlassShaderRegistry.Single)} group={Ok(LiquidGlassShaderRegistry.Group)} " +
+            $"chrome={Ok(LiquidGlassShaderRegistry.Chrome)} lens={Ok(LiquidGlassShaderRegistry.Lens)} " +
+            $"warp={Ok(LiquidGlassShaderRegistry.ContentWarp)} shadow={Ok(LiquidGlassShaderRegistry.Shadow)}\n" +
+            $"errors: {LiquidGlassShaderRegistry.CompilationErrors ?? "<none>"}";
+        Assert.True(LiquidGlassShaderRegistry.Single is not null, report);
     }
 
     [AvaloniaFact]
@@ -29,9 +33,13 @@ public class GlassShaderTests
         LiquidGlassShaderRegistry.EnsureLoaded();
         // Single is the shader the UI actually uses; optional shaders (chrome/lens)
         // may report errors without blocking the material.
-        Assert.True(
-            LiquidGlassShaderRegistry.Single is not null,
-            "SkSL compile error(s): " + (LiquidGlassShaderRegistry.CompilationErrors ?? "<none reported>"));
+        static string Ok(object? v) => v is null ? "FAIL" : "ok";
+        string report =
+            $"single={Ok(LiquidGlassShaderRegistry.Single)} group={Ok(LiquidGlassShaderRegistry.Group)} " +
+            $"chrome={Ok(LiquidGlassShaderRegistry.Chrome)} lens={Ok(LiquidGlassShaderRegistry.Lens)} " +
+            $"warp={Ok(LiquidGlassShaderRegistry.ContentWarp)} shadow={Ok(LiquidGlassShaderRegistry.Shadow)}\n" +
+            $"errors: {LiquidGlassShaderRegistry.CompilationErrors ?? "<none>"}";
+        Assert.True(LiquidGlassShaderRegistry.Single is not null, report);
     }
 
     [AvaloniaFact]

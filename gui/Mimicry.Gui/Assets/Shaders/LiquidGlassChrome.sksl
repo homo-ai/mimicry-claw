@@ -1,3 +1,9 @@
+// SkiaSharp 2.88 SkSL has no built-in smoothstep; scalar polyfill.
+float smoothstep(float e0, float e1, float x) {
+    float t = clamp((x - e0) / max(e1 - e0, 0.000001), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
 // Apple iOS 27 UIGlassEffect CoreAnimation Chrome Shader (SkSL)
 // Faithful port of sdegenaar/liquid_glass_widgets (liquid_glass_render.frag + glass_face_optics.dart):
 //   - Apple G2 continuous rounded-rect / capsule SDF

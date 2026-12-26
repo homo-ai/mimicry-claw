@@ -1,3 +1,9 @@
+// SkiaSharp 2.88 SkSL has no built-in smoothstep; scalar polyfill.
+float smoothstep(float e0, float e1, float x) {
+    float t = clamp((x - e0) / max(e1 - e0, 0.000001), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
 // Liquid Glass Multi-Shape smin Fusion Physical Optics Shader (SkSL)
 // Supports 1..8 shapes (arbitrary mix of Apple G2 continuous rounded rects and true circles)
 // smoothly merged via quadratic smooth-min (smin), with 1:1 iyinchao/liquid-glass-studio optics.
