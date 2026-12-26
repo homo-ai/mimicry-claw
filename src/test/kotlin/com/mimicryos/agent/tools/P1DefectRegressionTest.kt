@@ -39,7 +39,7 @@ class P1DefectRegressionTest {
 
     @Test
     fun `B6 compaction reduces messages and recomputes token usage`() = runBlocking {
-        val manager = ContextManager("/tmp")
+        val manager = ContextManager("/tmp", maxContextTokens = 2_000)
         val messages = (1..30).map { i ->
             Message.User(
                 uuid = "u$i",
