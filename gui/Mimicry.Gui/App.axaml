@@ -50,25 +50,25 @@
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
 
-      <SolidBorderBrush x:Key="CanvasBackgroundBrush" Color="{DynamicResource CanvasBackground}" />
-      <SolidBorderBrush x:Key="NavSurfaceBrush" Color="{DynamicResource NavSurface}" />
-      <SolidBorderBrush x:Key="ElevatedSurfaceBrush" Color="{DynamicResource ElevatedSurface}" />
-      <SolidBorderBrush x:Key="StatusSurfaceBrush" Color="{DynamicResource StatusSurface}" />
-      <SolidBorderBrush x:Key="PrimaryTextBrush" Color="{DynamicResource PrimaryText}" />
-      <SolidBorderBrush x:Key="SecondaryTextBrush" Color="{DynamicResource SecondaryText}" />
-      <SolidBorderBrush x:Key="MutedTextBrush" Color="{DynamicResource MutedText}" />
-      <SolidBorderBrush x:Key="BorderBrush" Color="{DynamicResource Border}" />
-      <SolidBorderBrush x:Key="SeparatorBrush" Color="{DynamicResource Separator}" />
-      <SolidBorderBrush x:Key="AccentBrush" Color="{DynamicResource Accent}" />
-      <SolidBorderBrush x:Key="AccentForegroundBrush" Color="{DynamicResource AccentForeground}" />
-      <SolidBorderBrush x:Key="FocusBrush" Color="{DynamicResource Focus}" />
-      <SolidBorderBrush x:Key="SuccessBrush" Color="{DynamicResource Success}" />
-      <SolidBorderBrush x:Key="WarningBrush" Color="{DynamicResource Warning}" />
-      <SolidBorderBrush x:Key="DangerBrush" Color="{DynamicResource Danger}" />
-      <SolidBorderBrush x:Key="InfoBrush" Color="{DynamicResource Info}" />
-      <SolidBorderBrush x:Key="StatusAccentBrush" Color="{DynamicResource StatusAccent}" />
-      <SolidBorderBrush x:Key="NavSelectedFillBrush" Color="{DynamicResource NavSelectedFill}" />
-      <SolidBorderBrush x:Key="NavSelectedTextBrush" Color="{DynamicResource NavSelectedText}" />
+      <SolidColorBrush x:Key="CanvasBackgroundBrush" Color="{DynamicResource CanvasBackground}" />
+      <SolidColorBrush x:Key="NavSurfaceBrush" Color="{DynamicResource NavSurface}" />
+      <SolidColorBrush x:Key="ElevatedSurfaceBrush" Color="{DynamicResource ElevatedSurface}" />
+      <SolidColorBrush x:Key="StatusSurfaceBrush" Color="{DynamicResource StatusSurface}" />
+      <SolidColorBrush x:Key="PrimaryTextBrush" Color="{DynamicResource PrimaryText}" />
+      <SolidColorBrush x:Key="SecondaryTextBrush" Color="{DynamicResource SecondaryText}" />
+      <SolidColorBrush x:Key="MutedTextBrush" Color="{DynamicResource MutedText}" />
+      <SolidColorBrush x:Key="BorderBrush" Color="{DynamicResource Border}" />
+      <SolidColorBrush x:Key="SeparatorBrush" Color="{DynamicResource Separator}" />
+      <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource Accent}" />
+      <SolidColorBrush x:Key="AccentForegroundBrush" Color="{DynamicResource AccentForeground}" />
+      <SolidColorBrush x:Key="FocusBrush" Color="{DynamicResource Focus}" />
+      <SolidColorBrush x:Key="SuccessBrush" Color="{DynamicResource Success}" />
+      <SolidColorBrush x:Key="WarningBrush" Color="{DynamicResource Warning}" />
+      <SolidColorBrush x:Key="DangerBrush" Color="{DynamicResource Danger}" />
+      <SolidColorBrush x:Key="InfoBrush" Color="{DynamicResource Info}" />
+      <SolidColorBrush x:Key="StatusAccentBrush" Color="{DynamicResource StatusAccent}" />
+      <SolidColorBrush x:Key="NavSelectedFillBrush" Color="{DynamicResource NavSelectedFill}" />
+      <SolidColorBrush x:Key="NavSelectedTextBrush" Color="{DynamicResource NavSelectedText}" />
 
       <Style Selector="Window">
         <Setter Property="FontFamily" Value="Inter, Segoe UI, sans-serif" />
