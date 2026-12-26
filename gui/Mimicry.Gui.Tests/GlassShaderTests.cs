@@ -18,7 +18,9 @@ public class GlassShaderTests
     {
         LiquidGlassShaderRegistry.EnsureLoaded();
 
-        Assert.NotNull(LiquidGlassShaderRegistry.Single);
+        Assert.True(
+            LiquidGlassShaderRegistry.Single is not null,
+            "SkSL compile error(s): " + (LiquidGlassShaderRegistry.CompilationErrors ?? "<none reported>"));
     }
 
     [AvaloniaFact]
@@ -27,7 +29,9 @@ public class GlassShaderTests
         LiquidGlassShaderRegistry.EnsureLoaded();
         // Single is the shader the UI actually uses; optional shaders (chrome/lens)
         // may report errors without blocking the material.
-        Assert.NotNull(LiquidGlassShaderRegistry.Single);
+        Assert.True(
+            LiquidGlassShaderRegistry.Single is not null,
+            "SkSL compile error(s): " + (LiquidGlassShaderRegistry.CompilationErrors ?? "<none reported>"));
     }
 
     [AvaloniaFact]
