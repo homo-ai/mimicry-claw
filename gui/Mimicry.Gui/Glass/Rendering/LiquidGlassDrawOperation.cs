@@ -109,7 +109,7 @@ internal sealed class LiquidGlassDrawOperation : ICustomDrawOperation
 
             try
             {
-                using var uniforms = new SKRuntimeEffectUniforms(effect);
+                var uniforms = new SKRuntimeEffectUniforms(effect);
                 PopulateCommonUniforms(uniforms, capture.Dpr);
 
                 if (isSingle)
@@ -117,7 +117,7 @@ internal sealed class LiquidGlassDrawOperation : ICustomDrawOperation
                 else
                     PopulateGroupUniforms(uniforms);
 
-                using var children = new SKRuntimeEffectChildren(effect);
+                var children = new SKRuntimeEffectChildren(effect);
                 children["u_bg"] = sharpShader;
                 children["u_blurredBg"] = blurredShader;
 
