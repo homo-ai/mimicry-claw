@@ -146,7 +146,7 @@ class P1DefectRegressionTest {
                 // The Write tool must not have run: the file must not exist.
                 assertFalse(java.io.File(dir, "blocked.txt").exists(), "plan mode must block writes")
                 val transcript = service.sessionTranscript(task.sessionId)!!
-                assertTrue(transcript.messages.any { it.toolName == "Write" && it.isError })
+                assertTrue(transcript.messages.any { it.toolUseId == "w1" && it.isError }, "the Write call must be recorded as blocked")
             } finally {
                 service.shutdown()
             }

@@ -107,15 +107,19 @@ class ContextManager(private val cwd: String, private val maxContextTokens: Int 
     }
 
     private fun buildSummary(middle: List<Message>): String {
+        // Bound the summary so compaction always reduces tokens: stop adding once
+        // the cap is reached and hard-truncate at the end.
+        val maxSummaryChars = 2_000
         val sb = StringBuilder()
         middle.forEach { msg ->
+            if (sb.length >= maxSummaryChars) return@forEach
             when (msg) {
                 is Message.User -> when (val content = msg.message.content) {
-                    is Content.Text -> sb.append("User: ").append(content.text.take(2000)).append("\n\n")
+                    is Content.Text -> sb.append("User: ").append(content.text.take(200)).append("\n\n")
                     is Content.ToolResult -> {
                         val text = content.content.filterIsInstance<ResultContent.Text>().joinToString("\n") { it.text }
                         sb.append("Tool result (${content.toolUseId}, error=${content.isError}): ")
-                            .append(text.take(1200)).append("\n\n")
+                            .append(text.take(200)).append("\n\n")
                     }
                     else -> Unit
                 }
@@ -123,21 +127,21 @@ class ContextManager(private val cwd: String, private val maxContextTokens: Int 
                     msg.message.content.forEach { block ->
                         when (block) {
                             is ContentBlock.Text -> if (block.text.isNotBlank()) {
-                                sb.append("Assistant: ").append(block.text.take(2000)).append("\n\n")
+                                sb.append("Assistant: ").append(block.text.take(200)).append("\n\n")
                             }
                             is ContentBlock.ToolUse -> sb.append("Assistant called tool ${block.name} with ")
-                                .append(block.input.toString().take(500)).append("\n\n")
+                                .append(block.input.toString().take(120)).append("\n\n")
                             else -> Unit
                         }
                     }
                 }
                 is Message.System -> if (!msg.content.isNullOrBlank()) {
-                    sb.append("System (${msg.subtype}): ").append(msg.content.take(500)).append("\n\n")
+                    sb.append("System (${msg.subtype}): ").append(msg.content.take(120)).append("\n\n")
                 }
                 else -> Unit
             }
         }
-        return sb.toString().trim()
+        return sb.toString().trim().take(maxSummaryChars)
     }
 
     private fun estimateTokens(message: Message): Int = when (message) {
