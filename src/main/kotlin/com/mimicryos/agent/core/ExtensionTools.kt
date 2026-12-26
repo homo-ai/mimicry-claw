@@ -87,14 +87,14 @@ class WiredSkillInvocationTool(private val skillManager: SkillManager) : Tool<Sk
     )
     override fun parseInput(input: Map<String, String>) = SkillRunInput(input["skill_name"] ?: "", input["input"] ?: "")
     override suspend fun call(args: SkillRunInput, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: Message.Assistant, onProgress: ToolCallProgress<ToolProgressData>?): ToolResult<SkillRunOutput> {
-        val result = skillManager.executeSkill(args.skill_name, args.input)
+        val result = skillManager.executeSkill(args.skillName, args.input)
         return ToolResult(SkillRunOutput(result.output, error = if (result.success) null else result.message))
     }
     override suspend fun description(input: SkillRunInput, options: DescriptionOptions) = "Execute a skill's script (if present) and return its instructions"
     override fun mapToolResultToToolResultBlockParam(content: SkillRunOutput, toolUseID: String) =
         ToolResultBlockParam(listOf(ResultContent.Text(content.error ?: content.output)), isError = content.error != null)
     override fun prompt(options: PromptOptions) = "Run a skill and get its script output"
-    override fun userFacingName(input: SkillRunInput) = "RunSkill(${input.skill_name})"
+    override fun userFacingName(input: SkillRunInput) = "RunSkill(${input.skillName})"
 }
 
 data class SkillRunInput(val skillName: String, val input: String)
