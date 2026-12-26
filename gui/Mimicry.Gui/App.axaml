@@ -48,7 +48,7 @@
           <Color x:Key="NavSelectedFill">#2A3A55</Color>
           <Color x:Key="NavSelectedText">#E6EDF5</Color>
         </ResourceDictionary>
-      </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
 
       <SolidBorderBrush x:Key="CanvasBackgroundBrush" Color="{DynamicResource CanvasBackground}" />
       <SolidBorderBrush x:Key="NavSurfaceBrush" Color="{DynamicResource NavSurface}" />
@@ -88,7 +88,15 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="10,7" />
       </Style>
-      <Style Selector="Button.nav IsSelected">
+      <Style Selector="ToggleButton.nav">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="CornerRadius" Value="7" />
+      </Style>
+      <Style Selector="ToggleButton.nav:checked">
         <Setter Property="Background" Value="{DynamicResource NavSelectedFillBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource NavSelectedTextBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />

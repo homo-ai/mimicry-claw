@@ -48,6 +48,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         DenyCommand = new AsyncRelayCommand<PermissionItem>(p => RespondAsync(p, false));
         NavigateCommand = new RelayCommand<string>(p => CurrentPage = p ?? "Overview");
         ToggleBottomCommand = new RelayCommand(() => BottomVisible = !BottomVisible);
+        ThemeToggleCommand = new RelayCommand(() => IsDarkTheme = !IsDarkTheme);
     }
 
     public ObservableCollection<SessionSummary> Sessions { get; } = new();
@@ -100,7 +101,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public SessionSummary? SelectedSession { get => _selectedSession; set => SetProperty(ref _selectedSession, value); }
     private string _prompt = "";
     public string Prompt { get => _prompt; set => SetProperty(ref _prompt, value); }
-    private string _currentPage = "Overview";
+    private string _currentPage = "Work";
     public string CurrentPage
     {
         get => _currentPage;
@@ -109,12 +110,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (!SetProperty(ref _currentPage, value)) return;
             OnPropertyChanged(nameof(IsOverview));
             OnPropertyChanged(nameof(IsConversation));
+            OnPropertyChanged(nameof(IsToolActivity));
+            OnPropertyChanged(nameof(IsWork));
+            OnPropertyChanged(nameof(IsProjects));
             OnPropertyChanged(nameof(IsActivity));
+            OnPropertyChanged(nameof(IsAutomations));
+            OnPropertyChanged(nameof(IsLibrary));
+            OnPropertyChanged(nameof(IsSettings));
         }
     }
     public bool IsOverview => CurrentPage == "Overview";
     public bool IsConversation => CurrentPage == "Conversation";
-    public bool IsActivity => CurrentPage == "Tool Activity";
+    public bool IsToolActivity => CurrentPage == "Tool Activity";
     private bool _bottomVisible = true;
     private bool _isDarkTheme = false;
     public bool IsDarkTheme { get => _isDarkTheme; set { if (SetProperty(ref _isDarkTheme, value)) ThemeChanged?.Invoke(this, value); } }

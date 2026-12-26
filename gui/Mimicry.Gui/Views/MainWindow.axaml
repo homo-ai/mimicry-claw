@@ -44,9 +44,9 @@
       </Border>
     </DataTemplate>
   </Window.DataTemplates>
-  <Border BorderBrush="#D2DCE8" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+  <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
     <Grid RowDefinitions="46,Auto,*,Auto">
-      <Border Grid.Row="0" Background="#EAF0F7" BorderBrush="#DCE4EE" BorderThickness="0,0,0,1"
+      <Border Grid.Row="0" Background="{DynamicResource NavSurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
               PointerPressed="TitleBarPointerPressed">
         <Grid ColumnDefinitions="100,Auto,*,Auto" Margin="16,0">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -72,12 +72,14 @@
               <MenuItem Name="FullscreenMenu" Header="Enter / leave fullscreen" Click="FullscreenClicked" />
             </MenuItem>
           </Menu>
-          <TextBlock Grid.Column="3" Text="{Binding ConnectionStatus}" Classes="caption" VerticalAlignment="Center" MaxWidth="300" TextTrimming="CharacterEllipsis" />
-          <Button Grid.Column="3" Content="{Binding IsDarkTheme, StringFormat='{}⚙ {0}'}" ToolTip.Tip="Toggle light/dark theme"
-                  Command="{Binding ThemeToggleCommand}" Margin="8,0,0,0" Padding="8,2" HorizontalAlignment="Right" />
+          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <TextBlock Text="{Binding ConnectionStatus}" Classes="caption" VerticalAlignment="Center" MaxWidth="280" TextTrimming="CharacterEllipsis" />
+            <Button Content="Theme" ToolTip.Tip="Toggle light/dark theme"
+                    Command="{Binding ThemeToggleCommand}" Padding="8,2" />
+          </StackPanel>
         </Grid>
       </Border>
-      <Border Grid.Row="1" Background="#F9FBFD" BorderBrush="#DFE6EF" BorderThickness="0,0,0,1" Padding="14,8">
+      <Border Grid.Row="1" Background="{DynamicResource CanvasBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Spacing="2">
             <TextBlock Text="{Binding CurrentPage}" FontWeight="SemiBold" />
@@ -127,7 +129,7 @@
                 </StackPanel>
               </ScrollViewer>
             </Border>
-            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="#DCE4EF" />
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}" />
             <Grid Grid.Column="2" RowDefinitions="*,Auto" Margin="18,14">
               <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid>
@@ -137,7 +139,7 @@
                   </StackPanel>
                   <StackPanel IsVisible="{Binding IsProjects}" Spacing="14">
                     <TextBlock Text="Projects" Classes="heading" />
-                    <TextBlock Text="Project pages (Overview, Files & Structure, Architecture, Git, Build & Test, Verification Profile, Memory & Rules) are not yet wired to the runtime." Classes="caption" TextWrapping="Wrap" />
+                    <TextBlock Text="Project pages (Overview, Files &amp; Structure, Architecture, Git, Build &amp; Test, Verification Profile, Memory &amp; Rules) are not yet wired to the runtime." Classes="caption" TextWrapping="Wrap" />
                   </StackPanel>
                   <StackPanel IsVisible="{Binding IsActivity}" Spacing="14">
                     <TextBlock Text="Activity" Classes="heading" />
@@ -176,7 +178,7 @@
                         <ItemsControl ItemsSource="{Binding Tasks}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                              <Border BorderBrush="#E5EBF3" BorderThickness="0,0,0,1" Padding="0,8">
+                              <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,0,1" Padding="0,8">
                                 <StackPanel Spacing="4">
                                   <TextBlock Text="{Binding Status}" FontWeight="SemiBold" />
                                   <SelectableTextBlock Text="{Binding Prompt}" TextWrapping="Wrap" />
@@ -208,7 +210,7 @@
                     <TextBlock Text="History and live messages are merged by message ID; no synthetic assistant response is shown." Classes="caption" TextWrapping="Wrap" />
                     <ItemsControl Name="MessagesList" ItemsSource="{Binding Messages}" />
                   </StackPanel>
-                  <StackPanel IsVisible="{Binding IsActivity}" Spacing="10">
+                  <StackPanel IsVisible="{Binding IsToolActivity}" Spacing="10">
                     <TextBlock Text="Tool Activity" Classes="heading" />
                     <TextBlock Text="Expand a runtime-reported tool to inspect input, progress, and output." Classes="caption" TextWrapping="Wrap" />
                     <ItemsControl ItemsSource="{Binding ToolActivity}" />
@@ -226,8 +228,8 @@
                 </StackPanel>
               </Border>
             </Grid>
-            <GridSplitter Grid.Column="3" ResizeDirection="Columns" Background="#DCE4EF" />
-            <Border Grid.Column="4" Background="#F7FAFD" Padding="14">
+            <GridSplitter Grid.Column="3" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}" />
+            <Border Grid.Column="4" Background="{DynamicResource CanvasBackgroundBrush}" Padding="14">
               <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="12">
                   <TextBlock Text="Inspector" FontWeight="SemiBold" FontSize="16" />
@@ -265,8 +267,8 @@
               </ScrollViewer>
             </Border>
           </Grid>
-          <GridSplitter Name="BottomSplitter" Grid.Row="1" ResizeDirection="Rows" Background="#D7E1EE" IsVisible="{Binding BottomVisible}" />
-          <Border Name="BottomPanel" Grid.Row="2" Background="#FBFCFE" IsVisible="{Binding BottomVisible}">
+          <GridSplitter Name="BottomSplitter" Grid.Row="1" ResizeDirection="Rows" Background="{DynamicResource BorderBrush}" IsVisible="{Binding BottomVisible}" />
+          <Border Name="BottomPanel" Grid.Row="2" Background="{DynamicResource ElevatedSurfaceBrush}" IsVisible="{Binding BottomVisible}">
             <TabControl Margin="10,4">
               <TabItem Header="Logs">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
