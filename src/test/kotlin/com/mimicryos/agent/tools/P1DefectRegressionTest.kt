@@ -12,7 +12,7 @@ import com.mimicryos.agent.hooks.HookContext
 import com.mimicryos.agent.hooks.HookManager
 import com.mimicryos.agent.hooks.HookResult
 import com.mimicryos.agent.mcp.MCPManager
-import com.mimicryos.agent.mcp.MCPServerConfig
+import com.mimicryos.agent.mcp.MCPManager.MCPServerConfig
 import com.mimicryos.agent.plan.PlanModeManager
 import com.mimicryos.agent.provider.APIRequest
 import com.mimicryos.agent.provider.APIResponse
@@ -97,8 +97,10 @@ class P1DefectRegressionTest {
             HookManager.PRE_TOOL_USE,
             object : Hook {
                 override val name = "block-write"
-                override suspend fun execute(context: HookContext): HookResult =
-                    HookResult.Block("blocked by test hook", context).also { blocked = true },
+                override suspend fun execute(context: HookContext): HookResult {
+                    blocked = true
+                    return HookResult.Block("blocked by test hook", context)
+                }
             },
         )
         val result = hookManager.executeHooks(
