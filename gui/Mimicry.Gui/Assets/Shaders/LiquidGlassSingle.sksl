@@ -1,4 +1,12 @@
 // SkiaSharp 2.88 SkSL has no built-in smoothstep; scalar polyfill.
+float atan2(float y, float x) {
+    if (x > 0.0) return atan(y / x);
+    if (x < 0.0) return atan(y / x) + (y >= 0.0 ? 3.14159265 : -3.14159265);
+    if (y > 0.0) return 1.57079633;
+    if (y < 0.0) return -1.57079633;
+    return 0.0;
+}
+
 float smoothstep(float e0, float e1, float x) {
     float t = clamp((x - e0) / max(e1 - e0, 0.000001), 0.0, 1.0);
     return t * t * (3.0 - 2.0 * t);
@@ -29,7 +37,7 @@ uniform float u_refThickness;      // DIPs
 uniform float u_refDistance;       // studio scale (default 0.05 -> *1414.213562 DIPs)
 uniform float u_refFactor;         // index of refraction (default 1.40)
 uniform float u_refDispersion;     // chromatic dispersion gain (default 7.0)
-uniform int u_blurEdge;            // 1 = full blur, 0 = edgeH sharp->blur transition
+uniform float u_blurEdge;            // 1 = full blur, 0 = edgeH sharp->blur transition
 
 uniform float u_refFresnelRange;
 uniform float u_refFresnelFactor;
@@ -48,7 +56,7 @@ uniform float u_darkEdgeSoftness;  // DIPs
 uniform float u_darkEdgeFade;      // 0..1
 uniform float u_darkEdgeRange;     // 0..1
 uniform float u_darkEdgeLighting;  // 0..1
-uniform int u_contourCount;
+uniform float u_contourCount;
 uniform float4 u_contourPoints[128];
 
 const float PI = 3.14159265359;
@@ -95,7 +103,7 @@ float3 SRGB_TO_LCH(float3 srgb) {
     float3 s = xyz / D65_WHITE;
     s = float3(XYZ_TO_LAB_F(s.x), XYZ_TO_LAB_F(s.y), XYZ_TO_LAB_F(s.z));
     float3 Lab = float3(116.0 * s.y - 16.0, 500.0 * (s.x - s.y), 200.0 * (s.y - s.z));
-    return float3(Lab.x, sqrt(dot(Lab.yz, Lab.yz)), atan(Lab.z, Lab.y) * 57.2957795131);
+    return float3(Lab.x, sqrt(dot(Lab.yz, Lab.yz)), atan2(Lab.z, Lab.y) * 57.2957795131);
 }
 float LAB_TO_XYZ_F(float x) {
     return x > 0.206897 ? x * x * x : 0.12841854934 * (x - 0.137931034);
@@ -227,7 +235,7 @@ float evalShapeSDF(float2 p) {
 
 float vec2ToAngle(float2 v) {
     if (dot(v, v) < 1e-12) return 0.0;
-    float angle = atan(v.y, v.x);
+    float angle = atan2(v.y, v.x);
     if (angle < 0.0) angle += 2.0 * PI;
     return angle;
 }
@@ -241,7 +249,7 @@ float2 rectangleContourPhase(float2 pixel) {
     float fraction = 0.0;
     float4 prev = u_contourPoints[0];
     for (int i = 1; i < 128; i++) {
-        if (i >= u_contourCount) break;
+        if (float(i) >= u_contourCount) break;
         float4 cur = u_contourPoints[i];
         float2 edge = cur.xy - prev.xy;
         float t = clamp(dot(pixel - prev.xy, edge) / max(dot(edge, edge), 1e-6), 0.0, 1.0);
@@ -388,7 +396,7 @@ half4 main(float2 coord) {
         float2 refOffsetDip = -gradSkia * edgeFactor * u_refDistance * 1414.213562;
         float3 blurredPixel = getTextureDispersion(
             coord,
-            u_blurEdge > 0 ? 1.0 : edgeH,
+            u_blurEdge > 0.5 ? 1.0 : edgeH,
             refOffsetDip,
             u_refDispersion
         );

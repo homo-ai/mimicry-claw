@@ -14,3 +14,10 @@ Local changes for Avalonia 11.2.3 + SkiaSharp 2.88.9:
 - Removed the pooled blur engine (the Clear preset uses BlurRadius = 1, i.e. visually sharp).
 - Backdrop invalidation is provided by redrawing every frame instead of Avalonia 12.2's
   `BackdropEffect` dirty-rect cache, because this project stays on Avalonia 11.2.3.
+
+Additional SkSL compatibility shims for SkiaSharp 2.88.9 (shaders unchanged otherwise):
+- No built-in `smoothstep` -> scalar polyfill added to each shader that used it.
+- No two-argument `atan(y, x)` -> `atan2` polyfill added.
+- `int` uniforms are rejected by the 2.88 runtime-effect compiler -> `u_blurEdge` and
+  `u_contourCount` are declared as `float` in LiquidGlassSingle.sksl, with the C# side
+  supplying floats.

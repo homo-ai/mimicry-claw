@@ -161,7 +161,7 @@ internal sealed class LiquidGlassDrawOperation : ICustomDrawOperation
         u["u_refDistance"] = _params.RefractionDistance;
         u["u_refFactor"] = _params.IndexOfRefraction;
         u["u_refDispersion"] = _params.Dispersion;
-        u["u_blurEdge"] = _params.BlurEdge ? 1 : 0;
+        u["u_blurEdge"] = _params.BlurEdge ? 1.0f : 0.0f;
 
         u["u_refFresnelRange"] = _params.FresnelRange;
         u["u_refFresnelFactor"] = _params.FresnelIntensity;
@@ -180,7 +180,7 @@ internal sealed class LiquidGlassDrawOperation : ICustomDrawOperation
         u["u_darkEdgeFade"] = _params.DarkEdgeFade;
         u["u_darkEdgeRange"] = _params.DarkEdgeRange;
         u["u_darkEdgeLighting"] = _params.DarkEdgeLighting;
-        u["u_contourCount"] = _contour.Count;
+        u["u_contourCount"] = (float)_contour.Count;
         u["u_contourPoints"] = _contour.Points;
     }
 
