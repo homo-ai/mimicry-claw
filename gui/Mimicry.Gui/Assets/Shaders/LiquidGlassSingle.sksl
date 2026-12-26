@@ -7,6 +7,10 @@ float atan2(float y, float x) {
     return 0.0;
 }
 
+float step(float e, float x) {
+    return x < e ? 0.0 : 1.0;
+}
+
 float smoothstep(float e0, float e1, float x) {
     float t = clamp((x - e0) / max(e1 - e0, 0.000001), 0.0, 1.0);
     return t * t * (3.0 - 2.0 * t);
