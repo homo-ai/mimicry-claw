@@ -1,6 +1,10 @@
 package com.mimicryos.agent.core
 
+import com.mimicryos.agent.context.ContextManager
 import com.mimicryos.agent.events.AgentEvent
+import com.mimicryos.agent.hooks.HookContext
+import com.mimicryos.agent.hooks.HookManager
+import com.mimicryos.agent.hooks.HookResult
 import com.mimicryos.agent.permission.PermissionResult
 import com.mimicryos.agent.provider.*
 import java.net.http.HttpClient
@@ -23,14 +27,49 @@ class QueryEngine(val config: QueryEngineConfig) {
     fun setModel(model: String) { config.userSpecifiedModel = model }
     fun interrupt() { abortController.abort() }
 
-    suspend fun submitMessage(prompt: String, options: SubmitOptions = SubmitOptions()): MessageStream = MessageStream(this, prompt, options)
+    private fun hookManager(): HookManager? = config.hookManager
+
+    suspend fun submitMessage(prompt: String, options: SubmitOptions = SubmitOptions()): MessageStream {
+        val hm = hookManager()
+        val finalPrompt = if (hm != null) {
+            val result = hm.executeHooks(
+                HookManager.MESSAGE_PROCESS,
+                HookContext(message = Message.User(uuid = java.util.UUID.randomUUID().toString(), message = UserMessage("user", Content.Text(prompt))), sessionId = config.sessionId),
+            )
+            when (result) {
+                is HookResult.Block, is HookResult.Reject -> throw AgentHookBlockedException(result.reason())
+                else -> {
+                    val m = result.context().message
+                    ((m as? Message.User)?.message?.content as? Content.Text)?.text ?: prompt
+                }
+            }
+        } else prompt
+        return MessageStream(this, finalPrompt, options)
+    }
 
     suspend fun runAgentLoop(messages: MutableList<Message>, systemPrompt: String, canUseTool: CanUseToolFn, toolUseContext: ToolUseContext): AgentLoopResult {
         val turnCount = AtomicInteger(1)
         var lastStopReason: String? = null
         val toolResults = mutableListOf<ToolResultBlockParam>()
+        val contextManager = config.contextManager
 
         while (!abortController.isAborted && turnCount.get() <= (config.maxTurns ?: Int.MAX_VALUE)) {
+            // B6: compact the actual message list before building the API request, and
+            // report the real post-compaction token estimate (never a scaled-down fake).
+            if (contextManager != null) {
+                contextManager.replaceMessages(messages)
+                if (contextManager.needsCompaction()) {
+                    hookManager()?.let { hm ->
+                        runCatching { hm.executeHooks(HookManager.PRE_COMPACT, HookContext(sessionId = config.sessionId, metadata = mapOf("tokens" to contextManager.getTokenUsage()))) }
+                    }
+                    val res = contextManager.compact()
+                    messages.clear()
+                    messages.addAll(contextManager.getMessages())
+                    hookManager()?.let { hm ->
+                        runCatching { hm.executeHooks(HookManager.POST_COMPACT, HookContext(sessionId = config.sessionId, metadata = mapOf("beforeTokens" to res.beforeTokens, "afterTokens" to res.afterTokens))) }
+                    }
+                }
+            }
             val apiMessages = buildAPIMessages(messages)
             val model = config.userSpecifiedModel ?: config.mainLoopModel
             val provider = config.registry.getProvider(config.providerId) ?: error("Provider not found: ${config.providerId}")
@@ -113,14 +152,53 @@ class QueryEngine(val config: QueryEngineConfig) {
             return
         }
 
-        val permissionResult = canUseTool(tool, typedInput, toolUseContext, assistantMessage, toolCall.id)
+        // B9: plan mode blocks non-readonly tools regardless of permission mode.
+        if (toolUseContext.options.toolPermissionContext.mode == "plan" && !isReadOnlySafe(typedTool, typedInput)) {
+            val message = "Plan mode is active: non-read-only tool '${toolCall.name}' is blocked until the plan is approved."
+            appendToolError(messages, toolResults, toolCall, message)
+            emit(AgentEvent.ToolFailed(config.eventTaskId ?: "", toolCall.id, toolCall.name, message))
+            return
+        }
+
+        // B9: PRE_TOOL_USE hooks can block execution or supply a modified input.
+        var effectiveInput: Any = typedInput
+        val hm = hookManager()
+        if (hm != null) {
+            val pre = hm.executeHooks(
+                HookManager.PRE_TOOL_USE,
+                HookContext(toolName = toolCall.name, toolInput = toolCall.input.mapValues { it.value as Any }, sessionId = config.sessionId),
+            )
+            if (pre is HookResult.Block || pre is HookResult.Reject) {
+                val reason = pre.reason()
+                appendToolError(messages, toolResults, toolCall, "Blocked by hook: $reason")
+                emit(AgentEvent.ToolFailed(config.eventTaskId ?: "", toolCall.id, toolCall.name, reason))
+                return
+            }
+            val map = pre.context().toolInput
+            if (map != null && map.isNotEmpty() && map != toolCall.input.mapValues { it.value as Any }) {
+                val strMap = map.mapValues { it.value.toString() }
+                effectiveInput = try { typedTool.parseInput(strMap) } catch (e: Exception) { typedInput }
+            }
+        }
+
+        val permissionResult = canUseTool(tool, effectiveInput, toolUseContext, assistantMessage, toolCall.id)
         when (permissionResult) {
             is PermissionResult.Allow -> {
-                val summary = toolSummary(typedTool, typedInput)
+                val summary = toolSummary(typedTool, effectiveInput)
                 emit(AgentEvent.ToolStarted(config.eventTaskId ?: "", toolCall.id, toolCall.name, summary, toolCall.input))
                 try {
-                    val result = typedTool.call(typedInput, toolUseContext, canUseTool, assistantMessage)
-                    val block = typedTool.mapToolResultToToolResultBlockParam(result.data, toolCall.id)
+                    val result = typedTool.call(effectiveInput, toolUseContext, canUseTool, assistantMessage)
+                    var block = typedTool.mapToolResultToToolResultBlockParam(result.data, toolCall.id)
+                    if (hm != null) {
+                        val post = hm.executeHooks(
+                            HookManager.POST_TOOL_USE,
+                            HookContext(toolName = toolCall.name, toolResult = result.data, sessionId = config.sessionId),
+                        )
+                        val metadataText = post.context().metadata["toolResultText"] as? String
+                        if (metadataText != null) {
+                            block = ToolResultBlockParam(listOf(ResultContent.Text(metadataText)), block.isError)
+                        }
+                    }
                     toolResults.add(block)
                     messages.add(toolResultMessage(toolCall.id, block))
                     emit(AgentEvent.ToolCompleted(config.eventTaskId ?: "", toolCall.id, toolCall.name, toolResultText(block), block.isError))
@@ -279,6 +357,8 @@ class QueryEngine(val config: QueryEngineConfig) {
         val eventSessionId: String? = null,
         /** Optional transport override for tests and embedding. */
         val requestExecutor: (suspend (APIRequest, ModelProvider) -> APIResponse)? = null,
+        val hookManager: HookManager? = null,
+        val contextManager: ContextManager? = null,
     )
     data class SubmitOptions(val uuid: String? = null, val isMeta: Boolean = false, val replayUserMessages: Boolean = false, val includePartialMessages: Boolean = false)
     data class TaskBudget(val total: Int)
@@ -303,3 +383,23 @@ class MessageStream(private val engine: QueryEngine, private val prompt: String,
         return result.messages
     }
 }
+
+private fun HookResult.context(): HookContext = when (this) {
+    is HookResult.Continue -> context
+    is HookResult.Block -> context
+    is HookResult.Reject -> context
+}
+
+private fun HookResult.reason(): String = when (this) {
+    is HookResult.Block -> reason
+    is HookResult.Reject -> reason
+    is HookResult.Continue -> "hook blocked"
+}
+
+private fun isReadOnlySafe(tool: Tool<Any, Any>, input: Any): Boolean = try {
+    tool.isReadOnly(input) && !tool.isDestructive(input)
+} catch (e: Exception) {
+    false
+}
+
+class AgentHookBlockedException(message: String) : Exception(message)

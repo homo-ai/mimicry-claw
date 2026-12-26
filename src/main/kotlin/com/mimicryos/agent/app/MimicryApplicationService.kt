@@ -1,6 +1,7 @@
 package com.mimicryos.agent.app
 
 import com.mimicryos.agent.core.*
+import java.io.File
 import com.mimicryos.agent.events.AgentEvent
 import com.mimicryos.agent.events.EventBus
 import com.mimicryos.agent.events.EventEnvelope
@@ -57,6 +58,27 @@ class MimicryApplicationService(
     override val events: SharedFlow<EventEnvelope> = eventBus.events
 
     init {
+        // B8: load MCP servers from the project config and connect for real.
+        // Each connect performs the MCP initialize handshake; failures surface in logs,
+        // and never appear as a connected server.
+        scope.launch {
+            try {
+                val loaded = components.mcpManager.loadServersFromFile(File(config.projectDir, ".mimicry/mcp.json"))
+                if (loaded > 0) {
+                    val connected = components.mcpManager.connectAll()
+                    val failed = components.mcpManager.getConfiguredServers() - connected.toSet()
+                    failed.forEach { name ->
+                        val status = components.mcpManager.getServerStatus(name)
+                        eventBus.emit(AgentEvent.LogEvent("warn", "MCP server '$name' failed to connect: ${status.error ?: "unknown"}", null))
+                    }
+                    if (connected.isNotEmpty()) {
+                        eventBus.emit(AgentEvent.LogEvent("info", "MCP servers connected: ${connected.joinToString(", ")}", null))
+                    }
+                }
+            } catch (e: Exception) {
+                eventBus.emit(AgentEvent.LogEvent("warn", "MCP initialization failed: ${e.message}", null))
+            }
+        }
         eventBus.emit(AgentEvent.RuntimeStatus("ready", "Mimicry runtime started"))
     }
 
@@ -300,6 +322,7 @@ class MimicryApplicationService(
         closed = true
         permissionBroker.shutdown()
         jobs.values.forEach { it.cancel(CancellationException("Runtime shutting down")) }
+        runCatching { components.mcpManager.shutdown() }
         scope.cancel()
         eventBus.emit(AgentEvent.RuntimeStatus("stopped", "Mimicry runtime stopped"))
     }
@@ -390,8 +413,17 @@ class MimicryApplicationService(
     }
 
     private fun buildEngine(task: TaskInfo, abort: AbortController): QueryEngine {
-        val tools = components.toolRegistry.getEnabled()
         val permissionContext = permissionContextFor(config.permissionMode)
+        val binder = ExtensionToolBinder(
+            skillManager = components.skillManager,
+            subagentManager = components.subagentManager,
+            planModeManager = components.planModeManager,
+            cwd = config.projectDir,
+            model = task.model,
+            providerId = task.providerId,
+        )
+        val tools = (components.toolRegistry.getEnabled() + components.mcpManager.getTools() + binder.extraTools())
+            .distinctBy { it.name }
         val appState = AppState(
             toolPermissionContext = permissionContext,
             settings = Settings(model = task.model, verbose = config.verbose),
@@ -453,8 +485,29 @@ class MimicryApplicationService(
                 eventTaskId = task.id,
                 eventSessionId = task.sessionId,
                 requestExecutor = requestExecutor,
+                hookManager = components.hookManager,
+                contextManager = components.contextManager,
+                customSystemPrompt = buildSystemPrompt(task),
+                mcpClients = components.mcpManager.getClients(),
             )
         )
+    }
+
+    private fun buildSystemPrompt(task: TaskInfo): String {
+        val sb = StringBuilder()
+        sb.append("You are Mimicry, a coding assistant working in ")
+        sb.append(config.projectDir).append(".
+")
+        val skillPrompt = try { components.skillManager.buildPrompt() } catch (e: Exception) { "" }
+        if (skillPrompt.isNotBlank()) sb.append('
+').append(skillPrompt).append('
+')
+        if (config.permissionMode == "plan") {
+            sb.append("
+Plan mode is active: gather information with read-only tools and present a plan before any file changes.
+")
+        }
+        return sb.toString()
     }
 
     private fun isReadOnly(tool: Tool<*, *>, input: Any): Boolean = try {
