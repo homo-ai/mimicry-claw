@@ -1,10 +1,9 @@
+using System;
 using System.IO;
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Threading;
 using Mimicry.Gui.ViewModels;
 using Mimicry.Gui.Views;
@@ -13,8 +12,8 @@ using Xunit;
 namespace Mimicry.Gui.Tests;
 
 /// <summary>
-/// Renders the real main window XAML to a PNG file so visual layout can be inspected
-/// directly (headless Skia software renderer). Writes to ./screenshots/.
+/// Captures real rendered frames of the main window via the Avalonia headless
+/// platform so visual layout can be reviewed from CI without a display.
 /// </summary>
 public class RenderScreenshotTests
 {
@@ -42,23 +41,24 @@ public class RenderScreenshotTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        // Note: custom-drawn glass requires a Skia surface; in headless mode the
-        // ambient canvas + fallback tint still render, letting us judge layout.
-        var bitmap = new RenderTargetBitmap(new PixelSize(1440, 900), new Vector(96, 96));
-        bitmap.Render(window);
-        using (var fs = File.Create(Path.Combine(outDir, "main-work.png"))) bitmap.Save(fs);
+        SaveFrame(window, Path.Combine(outDir, "main-work.png"));
 
-        // Also capture Settings (custom provider form)
         vm.NavigateCommand.Execute("Settings");
         Dispatcher.UIThread.RunJobs();
-        var bitmap2 = new RenderTargetBitmap(new PixelSize(1440, 900), new Vector(96, 96));
-        bitmap2.Render(window);
-        using (var fs = File.Create(Path.Combine(outDir, "settings.png"))) bitmap2.Save(fs);
+        SaveFrame(window, Path.Combine(outDir, "settings.png"));
 
         window.Close();
         vm.Dispose();
 
-        Assert.True(File.Exists(Path.Combine(outDir, "main-work.png")));
+        Assert.True(new FileInfo(Path.Combine(outDir, "main-work.png")).Length > 1000, "screenshot must not be empty");
+    }
+
+    private static void SaveFrame(Avalonia.Controls.Window window, string path)
+    {
+        using var frame = window.CaptureRenderedFrame();
+        if (frame is null) throw new InvalidOperationException("Headless renderer returned no frame.");
+        using var stream = File.Create(path);
+        frame.Save(stream, 100);
     }
 
     private static Mimicry.Gui.Models.EventEnvelope Event(long seq, string json) => new()
