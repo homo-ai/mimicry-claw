@@ -1,11 +1,13 @@
 package com.mimicryos.agent.provider
 
+import com.mimicryos.agent.core.ValidationResult
 import com.mimicryos.agent.protocol.AnthropicProtocol
 import com.mimicryos.agent.protocol.GeminiProtocol
 import com.mimicryos.agent.protocol.OpenAIChatProtocol
 import com.mimicryos.agent.protocol.OpenAIResponsesProtocol
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
