@@ -187,17 +187,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(IsLibrary));
             OnPropertyChanged(nameof(IsIntegrations));
             OnPropertyChanged(nameof(IsSettings));
+            OnPropertyChanged(nameof(WorkStatusBadge));
         }
     }
     public bool IsOverview => CurrentPage == "Overview";
     public bool IsConversation => CurrentPage == "Conversation";
     public bool IsToolActivity => CurrentPage == "Tool Activity";
-    private bool _bottomVisible = true;
+    private bool _bottomVisible = false;
     private bool _isDarkTheme = false;
     public bool IsDarkTheme { get => _isDarkTheme; set { if (SetProperty(ref _isDarkTheme, value)) ThemeChanged?.Invoke(this, value); } }
     public event EventHandler<bool>? ThemeChanged;
     public static readonly string[] NavPages = { "Work", "Projects", "Activity", "Automations", "Library", "Settings" };
     public bool IsWork => CurrentPage == "Work" || CurrentPage == "Overview" || CurrentPage == "Conversation" || CurrentPage == "Tool Activity";
+    public string WorkStatusBadge => RunningTaskId != null ? "运行中" : "空闲";
+    public bool HasRunningTask => RunningTaskId != null;
+    public string WorkClockText => RunningTaskId != null ? "00:00:00" : "00:00:00";
+    public string ToolsCountText => $"{AvailableTools.Count(t => t.Implemented)} / {AvailableTools.Count}";
+    public string SessionFooterText => $"会话: {Sessions.Count}   工具: {AvailableTools.Count}   待审批: {PendingPermissionCount}";
     public bool IsProjects => CurrentPage == "Projects";
     public bool IsActivity => CurrentPage == "Activity";
     public bool IsAutomations => CurrentPage == "Automations";
@@ -205,6 +211,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsLibrary => CurrentPage == "Library";
     public bool IsSettings => CurrentPage == "Settings";
     public bool BottomVisible { get => _bottomVisible; set => SetProperty(ref _bottomVisible, value); }
+    public ObservableCollection<PlanStepRow> PlanSteps { get; } = new();
+    public bool HasPlanSteps => PlanSteps.Count > 0;
+    public bool HasNoPlanSteps => PlanSteps.Count == 0;
+    private string _planStatusBadge = "无计划";
+    public string PlanStatusBadge { get => _planStatusBadge; private set => SetProperty(ref _planStatusBadge, value); }
+
     private string _planText = "No plan reported by the runtime.";
     public string PlanText { get => _planText; private set => SetProperty(ref _planText, value); }
     public long LastEventSeq => _lastSeq;
@@ -346,6 +358,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ModelInput = snapshot.Model;
         PermissionMode = snapshot.PermissionMode;
         RunningTaskId = snapshot.RunningTaskId;
+        OnPropertyChanged(nameof(WorkStatusBadge));
+        OnPropertyChanged(nameof(HasRunningTask));
+        OnPropertyChanged(nameof(ToolsCountText));
+        OnPropertyChanged(nameof(SessionFooterText));
         Replace(Sessions, snapshot.Sessions);
         Replace(Tasks, snapshot.Tasks);
         Replace(Agents, snapshot.Agents);
@@ -373,8 +389,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         SelectedSession = Sessions.FirstOrDefault(s => s.Id == ActiveSessionId);
         if (snapshot.Plan is { } plan)
+        {
             PlanText = $"{plan.Status}\n" + string.Join("\n", plan.Steps.Select(s => $"{s.Status} · {s.Title}\n{s.Detail}"));
-        else PlanText = "No plan reported by the runtime.";
+            PlanStatusBadge = $"{plan.Steps.Count} 步 · {plan.Status}";
+            PlanSteps.Clear();
+            foreach (var step in plan.Steps) PlanSteps.Add(new PlanStepRow(step));
+        }
+        else
+        {
+            PlanText = "运行时暂未上报执行计划";
+            PlanStatusBadge = "无计划";
+            PlanSteps.Clear();
+        }
+        OnPropertyChanged(nameof(HasPlanSteps));
+        OnPropertyChanged(nameof(HasNoPlanSteps));
         RefreshPermissions();
         // Snapshot/transcript seqs are not the SSE watermark: replay still carries live tool activity.
     }
@@ -636,4 +664,34 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _client?.Dispose();
         // Closing the GUI deliberately never calls ShutdownAsync.
     }
+}
+
+public sealed class PlanStepRow
+{
+    public PlanStepRow(PlanStepInfo info)
+    {
+        Title = info.Title;
+        Detail = info.Detail ?? "";
+        Status = info.Status;
+        Icon = info.Status switch
+        {
+            "completed" or "done" or "succeeded" => "✓",
+            "in_progress" or "running" => "◉",
+            "failed" or "error" => "✕",
+            _ => "○",
+        };
+    }
+
+    public string Title { get; }
+    public string Detail { get; }
+    public string Status { get; }
+    public string Icon { get; }
+    public bool IsActive => Status is "in_progress" or "running";
+    public string StateLabel => Status switch
+    {
+        "completed" or "done" or "succeeded" => "已完成",
+        "in_progress" or "running" => "进行中",
+        "failed" or "error" => "失败",
+        _ => "待执行",
+    };
 }
