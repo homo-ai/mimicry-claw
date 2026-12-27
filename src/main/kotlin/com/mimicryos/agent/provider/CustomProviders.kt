@@ -1,5 +1,9 @@
 package com.mimicryos.agent.provider
 
+import com.mimicryos.agent.protocol.AnthropicProtocol
+import com.mimicryos.agent.protocol.GeminiProtocol
+import com.mimicryos.agent.protocol.OpenAIChatProtocol
+import com.mimicryos.agent.protocol.OpenAIResponsesProtocol
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -66,7 +70,7 @@ class CustomProviderStore(private val file: File) {
     }
 }
 
-/** Builds a registry entry for a custom OpenAI-compatible connection. */
+/** Builds a registry entry for a custom connection; the wire format follows config.protocol. */
 fun customProviderToModelProvider(config: CustomProviderConfig): ModelProvider {
     val models = config.models.filter { it.isNotBlank() }.map {
         ModelInfo(
@@ -76,14 +80,48 @@ fun customProviderToModelProvider(config: CustomProviderConfig): ModelProvider {
             supportsToolCalling = true,
         )
     }
-    return OpenAICompatibleProvider(
-        id = config.id,
-        name = config.name,
-        type = ProviderType.CUSTOM,
-        baseUrl = config.baseUrl.trimEnd('/'),
-        apiKey = config.apiKey.ifBlank { null },
-        models = models,
-    )
+    return CustomModelProvider(config, models)
+}
+
+/**
+ * A user-defined provider connection that dispatches to the concrete protocol
+ * implementation (OpenAI Chat, Anthropic Messages or Gemini) chosen in the form.
+ */
+class CustomModelProvider(
+    private val config: CustomProviderConfig,
+    private val models: List<ModelInfo>,
+) : ModelProvider {
+    override val id = config.id
+    override val name = config.name
+    override val type = ProviderType.CUSTOM
+    override val authConfig = AuthConfig(AuthType.BEARER_TOKEN, accessToken = config.apiKey.ifBlank { null })
+    private val protocolName = CustomProtocols.normalize(config.protocol)
+
+    override val supportedProtocols = listOf(protocolType())
+    override val defaultProtocol = protocolType()
+
+    override fun getProtocol(type: ProtocolType): Protocol = when (protocolName) {
+        CustomProtocols.ANTHROPIC -> AnthropicProtocol(baseUrl = config.baseUrl)
+        CustomProtocols.GEMINI -> GeminiProtocol(baseUrl = config.baseUrl)
+        CustomProtocols.OPENAI_RESPONSES -> OpenAIResponsesProtocol(baseUrl = config.baseUrl)
+        else -> OpenAIChatProtocol(baseUrl = config.baseUrl)
+    }
+
+    override suspend fun listModels(): List<ModelInfo> = models
+    override suspend fun getModelCapabilities(modelId: String): ModelCapabilities? = null
+    override fun validate(): ValidationResult = when {
+        config.baseUrl.isBlank() -> ValidationResult.failure("$name Base URL is not configured")
+        config.apiKey.isBlank() -> ValidationResult.failure("$name API key is not configured")
+        else -> ValidationResult.SUCCESS
+    }
+    override suspend fun refreshAuth(): AuthResult = AuthResult(true)
+
+    private fun protocolType(): ProtocolType = when (protocolName) {
+        CustomProtocols.ANTHROPIC -> ProtocolType.ANTHROPIC_MESSAGES
+        CustomProtocols.GEMINI -> ProtocolType.GOOGLE_GEMINI
+        CustomProtocols.OPENAI_RESPONSES -> ProtocolType.OPENAI_RESPONSES
+        else -> ProtocolType.OPENAI_CHAT_COMPLETIONS
+    }
 }
 
 /**
@@ -91,13 +129,44 @@ fun customProviderToModelProvider(config: CustomProviderConfig): ModelProvider {
  * HTTP request against the configured endpoint and reports what actually happened;
  * it never reports success just because the form looks valid.
  */
-/** Normalizes a pasted endpoint URL to its OpenAI-compatible base URL (without /chat/completions). */
+/** Normalizes a pasted endpoint URL to its base URL for the given protocol. */
 fun normalizeBaseUrl(raw: String): String {
     val trimmed = raw.trim().trimEnd('/')
-    return if (trimmed.endsWith("/chat/completions")) trimmed.removeSuffix("/chat/completions") else trimmed
+    return when {
+        trimmed.endsWith("/chat/completions") -> trimmed.removeSuffix("/chat/completions")
+        trimmed.endsWith("/responses") -> trimmed.removeSuffix("/responses")
+        trimmed.endsWith("/messages") && trimmed.contains("/v1/") -> trimmed.substringBeforeLast("/messages")
+        trimmed.endsWith(":generateContent") -> trimmed.substringBeforeLast(":generateContent").substringBeforeLast("/")
+        trimmed.endsWith("/v1/messages") -> trimmed.removeSuffix("/v1/messages")
+        else -> trimmed
+    }
 }
 
-suspend fun fetchRemoteModelIds(baseUrl: String, apiKey: String): List<String> {
+/** Protocol identifiers accepted in the custom provider form. */
+object CustomProtocols {
+    const val OPENAI_CHAT = "openai-chat"
+    const val OPENAI_RESPONSES = "openai-responses"
+    const val ANTHROPIC = "anthropic"
+    const val GEMINI = "gemini"
+
+    fun normalize(value: String): String = when (value.trim().lowercase()) {
+        OPENAI_RESPONSES, "responses", "openai-responses-api" -> OPENAI_RESPONSES
+        ANTHROPIC, "anthropic-messages", "claude" -> ANTHROPIC
+        GEMINI, "google", "google-gemini" -> GEMINI
+        else -> OPENAI_CHAT
+    }
+
+    fun displayName(value: String): String = when (normalize(value)) {
+        OPENAI_RESPONSES -> "OpenAI Responses"
+        ANTHROPIC -> "Anthropic Messages"
+        GEMINI -> "Gemini"
+        else -> "OpenAI Chat Completions"
+    }
+
+    val all = listOf(OPENAI_CHAT, OPENAI_RESPONSES, ANTHROPIC, GEMINI)
+}
+
+suspend fun fetchRemoteModelIds(baseUrl: String, apiKey: String, protocol: String = CustomProtocols.OPENAI_CHAT): List<String> {
     val root = normalizeBaseUrl(baseUrl)
     if (root.isBlank()) return emptyList()
     return try {
@@ -105,14 +174,25 @@ suspend fun fetchRemoteModelIds(baseUrl: String, apiKey: String): List<String> {
         connection.requestMethod = "GET"
         connection.connectTimeout = 8000
         connection.readTimeout = 8000
-        if (apiKey.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $apiKey")
+        when (CustomProtocols.normalize(protocol)) {
+            CustomProtocols.ANTHROPIC -> {
+                connection.setRequestProperty("x-api-key", apiKey)
+                connection.setRequestProperty("anthropic-version", "2023-06-01")
+            }
+            CustomProtocols.GEMINI -> connection.setRequestProperty("x-goog-api-key", apiKey)
+            else -> connection.setRequestProperty("Authorization", "Bearer $apiKey")
+        }
         val code = connection.responseCode
         val text = (if (code in 200..299) connection.inputStream else connection.errorStream)
             ?.bufferedReader()?.use { it.readText() }.orEmpty()
         connection.disconnect()
         if (code !in 200..299) return emptyList()
         val obj = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.parseToJsonElement(text).jsonObject
-        obj["data"]?.jsonArray?.mapNotNull { (it as? kotlinx.serialization.json.JsonObject)?.get("id")?.jsonPrimitive?.content } ?: emptyList()
+        // OpenAI/Anthropic: {"data":[{"id":...}]}; Gemini: {"models":[{"name":"models/gemini-..."}]}
+        (obj["data"]?.jsonArray ?: obj["models"]?.jsonArray)?.mapNotNull {
+            val entry = it as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+            (entry["id"]?.jsonPrimitive ?: entry["name"]?.jsonPrimitive)?.contentOrNull?.removePrefix("models/")
+        }.orEmpty()
     } catch (e: Exception) {
         emptyList()
     }
@@ -121,23 +201,28 @@ suspend fun fetchRemoteModelIds(baseUrl: String, apiKey: String): List<String> {
 suspend fun testCustomProvider(config: CustomProviderConfig): Pair<Boolean, String> {
     val root = normalizeBaseUrl(config.baseUrl)
     if (root.isBlank()) return false to "Base URL 不能为空"
+    val protocolLabel = CustomProtocols.displayName(config.protocol)
     return try {
-        val url = java.net.URI("$root/models")
-        val connection = url.toURL().openConnection() as java.net.HttpURLConnection
+        val connection = java.net.URI("$root/models").toURL().openConnection() as java.net.HttpURLConnection
         connection.requestMethod = "GET"
         connection.connectTimeout = 8000
         connection.readTimeout = 8000
-        if (config.apiKey.isNotBlank()) {
-            connection.setRequestProperty("Authorization", "Bearer ${config.apiKey}")
+        when (CustomProtocols.normalize(config.protocol)) {
+            CustomProtocols.ANTHROPIC -> {
+                connection.setRequestProperty("x-api-key", config.apiKey)
+                connection.setRequestProperty("anthropic-version", "2023-06-01")
+            }
+            CustomProtocols.GEMINI -> connection.setRequestProperty("x-goog-api-key", config.apiKey)
+            else -> if (config.apiKey.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer ${config.apiKey}")
         }
         val code = connection.responseCode
         val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
             ?.bufferedReader()?.use { it.readText() }.orEmpty()
         connection.disconnect()
         when {
-            code in 200..299 -> true to "连接成功（HTTP $code）"
+            code in 200..299 -> true to "连接成功（$protocolLabel，HTTP $code）"
             code == 401 || code == 403 -> false to "凭据被拒绝（HTTP $code）"
-            code == 404 -> false to "端点不存在（HTTP 404），请检查 Base URL"
+            code == 404 -> false to "端点不存在（HTTP 404），请检查 Base URL 或协议选择"
             else -> false to "连接失败（HTTP $code）: ${body.take(160)}"
         }
     } catch (e: Exception) {
