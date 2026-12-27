@@ -181,9 +181,31 @@
               </Border>
               <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid>
-                  <StackPanel IsVisible="{Binding IsWork}" Spacing="14">
-                    <TextBlock Text="Work" Classes="heading" />
-                    <TextBlock Text="Work is the primary object. Focus, Parallel, Swarm, Monitor and Review are runtime-driven views." Classes="caption" TextWrapping="Wrap" />
+                  <StackPanel IsVisible="{Binding IsWork}" Spacing="12">
+                    <!-- Task header -->
+                    <StackPanel Spacing="4">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Text="{Binding CurrentPage}" Classes="heading" VerticalAlignment="Center" />
+                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="8" Padding="8,2" VerticalAlignment="Center">
+                          <TextBlock Text="进行中" FontSize="11" Foreground="{DynamicResource AccentForegroundBrush}" />
+                        </Border>
+                      </StackPanel>
+                      <TextBlock Text="{Binding ProjectDir}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <!-- Execution plan -->
+                    <Border Classes="card" Padding="14" Margin="0,2,0,0">
+                      <StackPanel Spacing="8">
+                        <TextBlock Text="执行计划" FontWeight="SemiBold" />
+                        <SelectableTextBlock Text="{Binding PlanText}" TextWrapping="Wrap" Classes="caption" />
+                      </StackPanel>
+                    </Border>
+
+                    <!-- Conversation -->
+                    <ItemsControl ItemsSource="{Binding Messages}" />
+
+                    <!-- Tool activity -->
+                    <ItemsControl ItemsSource="{Binding ToolActivity}" />
                   </StackPanel>
                   <StackPanel IsVisible="{Binding IsProjects}" Spacing="14">
                     <TextBlock Text="Projects" Classes="heading" />
