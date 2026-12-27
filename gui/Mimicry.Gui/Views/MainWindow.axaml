@@ -7,21 +7,21 @@
         SystemDecorations="None" CanResize="True">
   <Window.DataTemplates>
     <DataTemplate DataType="{x:Type vm:MessageItem}">
-      <Border Classes="card" Margin="0,0,0,10">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding Role}" Classes="caption" FontWeight="SemiBold" />
-          <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-        </StackPanel>
-      </Border>
+      <!-- Content first: no glass card per message (Apple HIG: no Liquid Glass in the content layer). -->
+      <StackPanel Spacing="6" Margin="0,0,0,14">
+        <TextBlock Text="{Binding Role}" Classes="caption" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+        <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryTextBrush}" />
+        <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="0,4,0,0" />
+      </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ToolActivityItem}">
       <Border Classes="card" Margin="0,0,0,10" Padding="8">
         <Expander Header="{Binding Header}" HorizontalAlignment="Stretch">
           <StackPanel Spacing="10" Margin="10">
             <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
-            <TextBlock Text="Input" Classes="caption" />
+            <TextBlock Text="输入" Classes="caption" />
             <SelectableTextBlock Text="{Binding Input}" TextWrapping="Wrap" FontFamily="Consolas, monospace" />
-            <TextBlock Text="Progress / output" Classes="caption" />
+            <TextBlock Text="输出" Classes="caption" />
             <SelectableTextBlock Text="{Binding Output}" TextWrapping="Wrap" FontFamily="Consolas, monospace" />
           </StackPanel>
         </Expander>
@@ -36,9 +36,9 @@
           <TextBlock Text="{Binding Scope}" Classes="caption" />
           <TextBlock Text="{Binding Status}" Classes="caption" TextWrapping="Wrap" />
           <WrapPanel Orientation="Horizontal">
-            <Button Content="Approve" Margin="0,0,6,4" IsEnabled="{Binding CanRespond}"
+            <Button Content="批准" Margin="0,0,6,4" IsEnabled="{Binding CanRespond}"
                     Command="{Binding $parent[Window].DataContext.ApproveCommand}" CommandParameter="{Binding}" />
-            <Button Content="Deny" Margin="0,0,0,4" IsEnabled="{Binding CanRespond}"
+            <Button Content="拒绝" Margin="0,0,0,4" IsEnabled="{Binding CanRespond}"
                     Command="{Binding $parent[Window].DataContext.DenyCommand}" CommandParameter="{Binding}" />
           </WrapPanel>
         </StackPanel>
