@@ -51,7 +51,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ThemeToggleCommand = new RelayCommand(() => IsDarkTheme = !IsDarkTheme);
         AddProviderCommand = new AsyncRelayCommand(() => RequestAsync(SaveCustomProviderAsync));
         TestProviderCommand = new AsyncRelayCommand(() => RequestAsync(TestCustomProviderAsync));
-        RemoveProviderCommand = new AsyncRelayCommand<CustomProviderInfo>(p => RequestAsync(() => RemoveCustomProviderAsync(p)));
+        RemoveProviderCommand = new AsyncRelayCommand<CustomProviderInfo>(p => RequestAsync((client, ct) => RemoveCustomProviderAsync(client, p, ct)));
     }
 
     public ObservableCollection<SessionSummary> Sessions { get; } = new();
@@ -100,10 +100,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         protocol = "openai-chat",
     };
 
-    private async Task SaveCustomProviderAsync()
+    private async Task SaveCustomProviderAsync(RuntimeClient client, CancellationToken ct)
     {
-        if (_client is null) { ProviderMessage = "未连接运行时"; return; }
-        var result = await _client.SaveCustomProviderAsync(BuildCustomProviderRequest(), _lifetime.Token);
+        var result = await client.SaveCustomProviderAsync(BuildCustomProviderRequest(), ct);
         ProviderMessage = result.Ok ? "已保存自定义 Provider" : ("保存失败: " + result.Error);
         if (result.Ok)
         {
@@ -111,31 +110,29 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             NewProviderBaseUrl = "";
             NewProviderApiKey = "";
             NewProviderModels = "";
-            await RefreshCustomProvidersAsync();
+            await RefreshCustomProvidersAsync(client, ct);
         }
     }
 
-    private async Task TestCustomProviderAsync()
+    private async Task TestCustomProviderAsync(RuntimeClient client, CancellationToken ct)
     {
-        if (_client is null) { ProviderMessage = "未连接运行时"; return; }
-        var result = await _client.TestCustomProviderAsync(BuildCustomProviderRequest(), _lifetime.Token);
+        var result = await client.TestCustomProviderAsync(BuildCustomProviderRequest(), ct);
         ProviderMessage = result.Message;
     }
 
-    private async Task RemoveCustomProviderAsync(CustomProviderInfo? provider)
+    private async Task RemoveCustomProviderAsync(RuntimeClient client, CustomProviderInfo? provider, CancellationToken ct)
     {
-        if (_client is null || provider is null) return;
-        var result = await _client.RemoveCustomProviderAsync(provider.Id, _lifetime.Token);
+        if (provider is null) return;
+        var result = await client.RemoveCustomProviderAsync(provider.Id, ct);
         ProviderMessage = result.Ok ? "已删除" : ("删除失败: " + result.Error);
-        if (result.Ok) await RefreshCustomProvidersAsync();
+        if (result.Ok) await RefreshCustomProvidersAsync(client, ct);
     }
 
-    private async Task RefreshCustomProvidersAsync()
+    private async Task RefreshCustomProvidersAsync(RuntimeClient client, CancellationToken ct)
     {
-        if (_client is null) return;
         try
         {
-            var list = await _client.ListCustomProvidersAsync(_lifetime.Token);
+            var list = await client.ListCustomProvidersAsync(ct);
             CustomProviders.Clear();
             foreach (var item in list) CustomProviders.Add(item);
         }
@@ -277,7 +274,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ConnectionStatus = "Connected · local runtime";
             Notice = "GUI exit leaves the runtime running. Runtime shutdown requires separate confirmation.";
         }, ct);
-        await RefreshCustomProvidersAsync();
+        await RefreshCustomProvidersAsync(client, ct);
     }
 
     private async Task ConsumeAsync(RuntimeClient client, CancellationToken ct)
