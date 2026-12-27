@@ -45,8 +45,37 @@
       </Border>
     </DataTemplate>
   </Window.DataTemplates>
-  <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
-    <Grid RowDefinitions="46,Auto,*,Auto">
+  <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True" Background="#0C0D13">
+    <Grid>
+      <!-- Ambient light so the Liquid Glass has something to refract. Over a flat
+           solid colour the glass is optically invisible; the glow is what makes the
+           material read. -->
+      <Canvas ClipToBounds="True" IsHitTestVisible="False">
+        <Canvas.Background>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#0E1018" Offset="0" />
+            <GradientStop Color="#191129" Offset="0.45" />
+            <GradientStop Color="#0C1620" Offset="1" />
+          </LinearGradientBrush>
+        </Canvas.Background>
+        <Ellipse Width="1000" Height="1000" Canvas.Left="-280" Canvas.Top="-400">
+          <Ellipse.Fill>
+            <RadialGradientBrush>
+              <GradientStop Color="#558B5CF6" Offset="0" />
+              <GradientStop Color="#008B5CF6" Offset="1" />
+            </RadialGradientBrush>
+          </Ellipse.Fill>
+        </Ellipse>
+        <Ellipse Width="860" Height="860" Canvas.Left="1020" Canvas.Top="380">
+          <Ellipse.Fill>
+            <RadialGradientBrush>
+              <GradientStop Color="#3A22D3EE" Offset="0" />
+              <GradientStop Color="#0022D3EE" Offset="1" />
+            </RadialGradientBrush>
+          </Ellipse.Fill>
+        </Ellipse>
+      </Canvas>
+      <Grid RowDefinitions="46,Auto,*,Auto">
       <glass:GlassPanel Grid.Row="0" Name="TopBarGlass" Preset="Subtle" CornerRadius="0"
                        PointerPressed="TitleBarPointerPressed">
         <Grid ColumnDefinitions="100,Auto,*,Auto" Margin="16,0">
@@ -317,6 +346,7 @@
           <Button Grid.Column="1" Content="输出面板" Command="{Binding ToggleBottomCommand}" Padding="8,3" Margin="8,0,0,0" />
         </Grid>
       </Border>
+      </Grid>
     </Grid>
   </Border>
 </Window>

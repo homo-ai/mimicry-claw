@@ -5,6 +5,13 @@
     <!-- Semantic design tokens. Light and Dark are tuned independently;
          they are never a simple inversion of each other. -->
     <ResourceDictionary>
+      <!-- Override the Fluent accent with Mimicry's soft violet so selection,
+           focus and primary buttons match the Liquid Glass material. -->
+      <Color x:Key="SystemAccentColor">#A78BFA</Color>
+      <Color x:Key="SystemAccentColorDark1">#8B6BE0</Color>
+      <Color x:Key="SystemAccentColorDark2">#7355C9</Color>
+      <Color x:Key="SystemAccentColorLight1">#B9A3FF</Color>
+      <Color x:Key="SystemAccentColorLight2">#CBB9FF</Color>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
           <Color x:Key="CanvasBackground">#F3F6FA</Color>
