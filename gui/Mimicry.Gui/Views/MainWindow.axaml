@@ -3,41 +3,32 @@
         xmlns:glass="using:Mimicry.Gui.Glass"
         xmlns:vm="using:Mimicry.Gui.ViewModels"
         x:Class="Mimicry.Gui.Views.MainWindow" x:CompileBindings="False"
-        Title="Mimicry Claw" Width="1440" Height="900" MinWidth="960" MinHeight="600"
+        Title="Mimicry Claw" Width="1360" Height="860" MinWidth="960" MinHeight="600"
         SystemDecorations="None" CanResize="True" RequestedThemeVariant="Dark">
   <Window.DataTemplates>
-    <!-- Message: avatar + role header + full-width text (not chat bubbles) -->
     <DataTemplate DataType="{x:Type vm:MessageItem}">
-      <Grid ColumnDefinitions="46,*" Margin="0,0,0,18">
-        <Border Width="36" Height="36" CornerRadius="18" Background="#262B45" VerticalAlignment="Top">
-          <TextBlock Text="{Binding Role, StringFormat='{}◈'}" Foreground="#A78BFA" FontSize="16"
+      <Grid ColumnDefinitions="40,*" Margin="0,0,0,16">
+        <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource NavSelectedFillBrush}" VerticalAlignment="Top">
+          <TextBlock Text="◈" Foreground="{DynamicResource AccentBrush}" FontSize="14"
                      HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Border>
-        <StackPanel Grid.Column="1" Spacing="6">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="{Binding Role}" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="SemiBold" FontSize="14" />
-            <TextBlock Text="已响应" Classes="caption" FontSize="11" VerticalAlignment="Center" />
-          </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="5">
+          <TextBlock Text="{Binding Role}" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="SemiBold" FontSize="13" />
           <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap"
                                Foreground="{DynamicResource PrimaryTextBrush}" FontSize="14" LineHeight="21" />
         </StackPanel>
       </Grid>
     </DataTemplate>
 
-    <!-- Tool call: collapsed by default, monospace output -->
     <DataTemplate DataType="{x:Type vm:ToolActivityItem}">
-      <Border Classes="card" CornerRadius="12" Padding="12" Margin="0,0,0,10">
-        <StackPanel Spacing="8">
+      <Border Classes="card" CornerRadius="10" Padding="10" Margin="0,0,0,8">
+        <StackPanel Spacing="6">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="{Binding Header}" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="SemiBold" />
-            <TextBlock Grid.Column="1" Text="{Binding Status}" Classes="caption" />
+            <TextBlock Text="{Binding Header}" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="SemiBold" FontSize="13" />
+            <TextBlock Grid.Column="1" Text="{Binding Status}" Classes="caption" FontSize="12" />
           </Grid>
-          <Expander Header="查看详情" HorizontalAlignment="Stretch">
-            <StackPanel Spacing="8" Margin="0,8,0,0">
-              <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Classes="caption" />
-              <TextBlock Text="输入" Classes="caption" />
-              <SelectableTextBlock Text="{Binding Input}" TextWrapping="Wrap" FontFamily="Consolas, monospace" FontSize="12" />
-              <TextBlock Text="输出" Classes="caption" />
+          <Expander Header="详情" HorizontalAlignment="Stretch" FontSize="12">
+            <StackPanel Spacing="6" Margin="0,6,0,0">
               <SelectableTextBlock Text="{Binding Output}" TextWrapping="Wrap" FontFamily="Consolas, monospace" FontSize="12" />
             </StackPanel>
           </Expander>
@@ -46,282 +37,204 @@
     </DataTemplate>
 
     <DataTemplate DataType="vm:PermissionItem">
-      <Border Classes="card" Padding="12" Margin="0,0,0,10">
+      <Border Classes="card" Padding="10" Margin="0,0,0,8">
         <StackPanel Spacing="6">
           <TextBlock Text="{Binding ToolName}" FontWeight="SemiBold" />
           <SelectableTextBlock Text="{Binding Target}" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" Classes="caption" />
           <TextBlock Text="{Binding Status}" Classes="caption" TextWrapping="Wrap" />
-          <WrapPanel Orientation="Horizontal">
-            <Button Content="批准" Margin="0,0,6,0" IsEnabled="{Binding CanRespond}"
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Button Content="批准" IsEnabled="{Binding CanRespond}"
                     Command="{Binding $parent[Window].DataContext.ApproveCommand}" CommandParameter="{Binding}" />
             <Button Content="拒绝" IsEnabled="{Binding CanRespond}"
                     Command="{Binding $parent[Window].DataContext.DenyCommand}" CommandParameter="{Binding}" />
-          </WrapPanel>
+          </StackPanel>
         </StackPanel>
       </Border>
     </DataTemplate>
   </Window.DataTemplates>
 
-  <Border Background="#0B0C12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+  <Border Background="#0A0B10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
     <Grid>
-      <!-- Ambient backdrop so glass has color to refract -->
+      <!-- Rich ambient light backdrop: crisp shapes behind glass make refraction visible -->
       <Canvas IsHitTestVisible="False" ClipToBounds="True">
         <Canvas.Background>
-          <RadialGradientBrush Center="25%,20%" GradientOrigin="25%,20%" RadiusX="0.8" RadiusY="0.8">
-            <GradientStop Color="#1B1730" Offset="0" />
-            <GradientStop Color="#0B0C12" Offset="1" />
-          </RadialGradientBrush>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#1A1333" Offset="0" />
+            <GradientStop Color="#101622" Offset="0.5" />
+            <GradientStop Color="#0B1320" Offset="1" />
+          </LinearGradientBrush>
         </Canvas.Background>
-        <Ellipse Width="700" Height="700" Canvas.Left="320" Canvas.Top="-260">
-          <Ellipse.Fill>
-            <RadialGradientBrush>
-              <GradientStop Color="#26A78BFA" Offset="0" />
-              <GradientStop Color="#00A78BFA" Offset="1" />
-            </RadialGradientBrush>
-          </Ellipse.Fill>
+        <!-- High-contrast decorative bands: refraction distorts their edges visibly through glass -->
+        <Rectangle Width="360" Height="980" Canvas.Left="40" Canvas.Top="-60" RadiusX="40" RadiusY="40" Opacity="0.16">
+          <Rectangle.Fill><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%"><GradientStop Color="#8B5CF6" Offset="0"/><GradientStop Color="#3B82F6" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
+        </Rectangle>
+        <Rectangle Width="220" Height="980" Canvas.Left="1050" Canvas.Top="-60" RadiusX="40" RadiusY="40" Opacity="0.14">
+          <Rectangle.Fill><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%"><GradientStop Color="#22D3EE" Offset="0"/><GradientStop Color="#A855F7" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
+        </Rectangle>
+        <Ellipse Width="520" Height="520" Canvas.Left="180" Canvas.Top="-180">
+          <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#668B5CF6" Offset="0"/><GradientStop Color="#008B5CF6" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
         </Ellipse>
       </Canvas>
 
-      <Grid RowDefinitions="56,*,28">
-        <!-- ================= TOP BAR ================= -->
+      <Grid RowDefinitions="44,*,28">
+        <!-- Top chrome: clean, no duplicate navigation -->
         <glass:GlassPanel Grid.Row="0" Preset="Subtle" CornerRadius="0" PointerPressed="TitleBarPointerPressed">
-          <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="16,0" VerticalAlignment="Center">
+          <Grid ColumnDefinitions="Auto,*,Auto" Margin="16,0">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <Button Name="CloseButton" Classes="traffic" Background="#FF6058" AutomationProperties.Name="Close GUI" Click="CloseClicked" />
               <Button Name="MinimizeButton" Classes="traffic" Background="#FFBD2E" AutomationProperties.Name="Minimize" Click="MinimizeClicked" />
               <Button Name="MaximizeButton" Classes="traffic" Background="#28C840" AutomationProperties.Name="Maximize or restore" Click="MaximizeClicked" />
             </StackPanel>
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="22,0,0,0" VerticalAlignment="Center">
-              <TextBlock Text="◈" Foreground="#A78BFA" FontSize="20" VerticalAlignment="Center" />
-              <TextBlock Text="Mimicry Claw" Foreground="#F0EEF6" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <TextBlock Text="◈" Foreground="#A78BFA" FontSize="16" VerticalAlignment="Center" />
+              <TextBlock Text="Mimicry Claw" Foreground="#F0EEF6" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
             </StackPanel>
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <ToggleButton Classes="navpill" Content="▣ 会话" Command="{Binding NavigateCommand}" CommandParameter="Work" IsChecked="{Binding IsWork, Mode=OneWay}" />
-              <ToggleButton Classes="navpill" Content="◈ 工具" Command="{Binding NavigateCommand}" CommandParameter="Tool Activity" IsChecked="{Binding IsToolActivity, Mode=OneWay}" />
-              <ToggleButton Classes="navpill" Content="❖ 智能体" Command="{Binding NavigateCommand}" CommandParameter="Activity" IsChecked="{Binding IsActivity, Mode=OneWay}" />
-              <ToggleButton Classes="navpill" Content="☰ 计划" Command="{Binding NavigateCommand}" CommandParameter="Work" IsChecked="{Binding IsWork, Mode=OneWay}" />
-              <ToggleButton Classes="navpill" Content="⚙ 设置" Command="{Binding NavigateCommand}" CommandParameter="Settings" IsChecked="{Binding IsSettings, Mode=OneWay}" />
-              <Button Classes="navpill" Content="◌ Glass" Click="GlassLabClicked" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Ellipse Width="7" Height="7" Fill="{Binding IsConnected, Converter={x:Static BoolConverters.Or}}" VerticalAlignment="Center" IsVisible="False" />
+              <TextBlock Text="{Binding ConnectionStatus}" Classes="caption" VerticalAlignment="Center" />
+              <Button Content="重连" Padding="8,2" FontSize="12" Command="{Binding ReconnectCommand}" />
+              <Button Content="主题" Padding="8,2" FontSize="12" Command="{Binding ThemeToggleCommand}" />
               <Menu VerticalAlignment="Center" Background="Transparent" FontSize="12">
                 <MenuItem Header="文件">
                   <MenuItem Header="新建会话" Command="{Binding NewSessionCommand}" />
-                  <MenuItem Header="重新连接" Command="{Binding ReconnectCommand}" />
+                  <MenuItem Header="退出 GUI（保留运行时）" Click="CloseClicked" />
                   <Separator />
                   <MenuItem Name="ShutdownRuntimeMenu" Header="关闭运行时…" Click="ShutdownClicked" />
-                  <MenuItem Header="退出 GUI（保留运行时）" Click="CloseClicked" />
                 </MenuItem>
                 <MenuItem Header="视图">
-                  <MenuItem Header="工作台" Command="{Binding NavigateCommand}" CommandParameter="Work" />
-                  <MenuItem Header="工具活动" Command="{Binding NavigateCommand}" CommandParameter="Tool Activity" />
-                  <MenuItem Header="输出面板" Command="{Binding ToggleBottomCommand}" />
-                  <MenuItem Name="FullscreenMenu" Header="进入/退出全屏" Click="FullscreenClicked" />
+                  <MenuItem Header="进入/退出全屏" Name="FullscreenMenu" Click="FullscreenClicked" />
+                  <MenuItem Header="切换底部面板" Command="{Binding ToggleBottomCommand}" />
                 </MenuItem>
               </Menu>
-            </StackPanel>
-
-            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="12,0,12,0" VerticalAlignment="Center">
-              <Ellipse Width="8" Height="8" Fill="#65C995" VerticalAlignment="Center" />
-              <TextBlock Text="{Binding ConnectionStatus}" Classes="caption" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-            </StackPanel>
-
-            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <ComboBox ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider, Mode=TwoWay}"
-                        Width="130" MinHeight="30" ToolTip.Tip="切换 Provider">
-                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
-              </ComboBox>
-              <Button Content="应用" Padding="8,4" Command="{Binding ApplyProviderCommand}" ToolTip.Tip="应用所选 Provider" />
-              <Button Content="◐" Command="{Binding ThemeToggleCommand}" ToolTip.Tip="切换浅色/深色" />
             </StackPanel>
           </Grid>
         </glass:GlassPanel>
 
-        <!-- ================= BODY ================= -->
-        <Grid Grid.Row="1" ColumnDefinitions="236,*,296">
-          <!-- LEFT NAVIGATION RAIL -->
-          <glass:GlassPanel Grid.Column="0" Preset="Subtle" CornerRadius="14" Margin="10,10,5,10" Padding="10">
+        <!-- Body -->
+        <Grid Grid.Row="1" ColumnDefinitions="210,*,286" Margin="10">
+          <!-- Left navigation: only real pages + integrations -->
+          <glass:GlassPanel Grid.Column="0" Preset="Clear" CornerRadius="14" Margin="0,0,8,0" Padding="10">
             <Grid RowDefinitions="Auto,*,Auto">
               <StackPanel Spacing="4">
-                <ToggleButton Classes="nav" Content="▶  工作台" Command="{Binding NavigateCommand}" CommandParameter="Work" IsChecked="{Binding IsWork, Mode=OneWay}" />
-                <ToggleButton Classes="nav" Content="▤  项目" Command="{Binding NavigateCommand}" CommandParameter="Projects" IsChecked="{Binding IsProjects, Mode=OneWay}" />
-                <ToggleButton Classes="nav" Content="◷  活动" Command="{Binding NavigateCommand}" CommandParameter="Activity" IsChecked="{Binding IsActivity, Mode=OneWay}" />
-                <ToggleButton Classes="nav" Content="◉  自动化" Command="{Binding NavigateCommand}" CommandParameter="Automations" IsChecked="{Binding IsAutomations, Mode=OneWay}" />
-                <ToggleButton Classes="nav" Content="▧  资料库" Command="{Binding NavigateCommand}" CommandParameter="Library" IsChecked="{Binding IsLibrary, Mode=OneWay}" />
-                <ToggleButton Classes="nav" Content="⛓  集成" Command="{Binding NavigateCommand}" CommandParameter="Integrations" IsChecked="{Binding IsIntegrations, Mode=OneWay}" />
-                <ToggleButton Classes="nav" Content="⚙  设置" Command="{Binding NavigateCommand}" CommandParameter="Settings" IsChecked="{Binding IsSettings, Mode=OneWay}" />
+                <ToggleButton Classes="nav" Content="◈  工作台" IsChecked="{Binding IsWork, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="Work" />
+                <ToggleButton Classes="nav" Content="▤  会话" IsChecked="{Binding IsConversations, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="Conversations" />
+                <ToggleButton Classes="nav" Content="⚒  工具与活动" IsChecked="{Binding IsToolActivity, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="Tool Activity" />
+                <ToggleButton Classes="nav" Content="⛓  集成与自定义 API" IsChecked="{Binding IsIntegrations, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="Integrations" />
+                <ToggleButton Classes="nav" Content="⚙  设置" IsChecked="{Binding IsSettings, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="Settings" />
               </StackPanel>
 
-              <StackPanel Grid.Row="1" Spacing="8" Margin="0,14,0,0">
+              <StackPanel Grid.Row="1" Spacing="8" Margin="0,16,0,0">
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="会话" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="13" VerticalAlignment="Center" />
-                  <Button Grid.Column="1" Content="＋" Padding="8,0" Command="{Binding NewSessionCommand}" ToolTip.Tip="新建会话" />
+                  <TextBlock Text="最近会话" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="12" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Content="＋" Padding="7,1" FontSize="12" Command="{Binding NewSessionCommand}" ToolTip.Tip="新建会话" />
                 </Grid>
-                <ListBox Name="SessionsList" ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession, Mode=TwoWay}"
+                <ListBox ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession, Mode=TwoWay}"
                          Background="Transparent" BorderThickness="0" MinHeight="60">
                   <ListBox.ItemTemplate>
                     <DataTemplate>
-                      <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,6">
-                        <Ellipse Width="8" Height="8" Fill="#A78BFA" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding Id}" TextTrimming="CharacterEllipsis" MaxWidth="105" FontSize="12" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding MessageCount, StringFormat='{}{0}条'}" Classes="caption" VerticalAlignment="Center" />
+                      <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,5">
+                        <Ellipse Width="7" Height="7" Fill="#A78BFA" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Id}" MaxWidth="105" TextTrimming="CharacterEllipsis" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding MessageCount, StringFormat='{}{0}条'}" Classes="caption" FontSize="11" VerticalAlignment="Center" />
                       </StackPanel>
                     </DataTemplate>
                   </ListBox.ItemTemplate>
                 </ListBox>
-                <Button Content="恢复所选会话" Command="{Binding ResumeSessionCommand}" HorizontalAlignment="Stretch" Padding="8,5" />
+                <Button Content="载入选中会话" Command="{Binding ResumeSessionCommand}" HorizontalAlignment="Stretch" Padding="8,5" FontSize="12" />
               </StackPanel>
 
-              <!-- Sleeping cat mascot (vector drawn, matches the cat reference) -->
-              <Viewbox Grid.Row="2" Width="120" Height="96" HorizontalAlignment="Center" Margin="0,8,0,2">
-                <Canvas Width="160" Height="120">
-                  <Ellipse Canvas.Left="26" Canvas.Top="86" Width="108" Height="22" Fill="#3A2E66" Opacity="0.55" />
-                  <Ellipse Canvas.Left="36" Canvas.Top="50" Width="86" Height="46" Fill="#6E6395" />
-                  <Ellipse Canvas.Left="40" Canvas.Top="42" Width="56" Height="50" Fill="#7B6FA6" />
-                  <Polygon Points="46,56 50,28 72,44" Fill="#7B6FA6" />
-                  <Polygon Points="74,44 94,30 96,58" Fill="#7B6FA6" />
-                  <Polyline Points="54,66 60,70 66,66" Stroke="#2B2340" StrokeThickness="2.5" StrokeLineCap="Round" />
-                  <Polyline Points="74,66 80,70 86,66" Stroke="#2B2340" StrokeThickness="2.5" StrokeLineCap="Round" />
-                  <TextBlock Text="z Z" Canvas.Left="108" Canvas.Top="16" Foreground="#A78BFA" FontSize="15" />
-                </Canvas>
-              </Viewbox>
+              <StackPanel Grid.Row="2" HorizontalAlignment="Center" Spacing="2">
+                <Viewbox Width="104" Height="80">
+                  <Canvas Width="160" Height="120">
+                    <Ellipse Canvas.Left="26" Canvas.Top="86" Width="108" Height="22" Fill="#3A2E66" Opacity="0.55" />
+                    <Ellipse Canvas.Left="36" Canvas.Top="50" Width="86" Height="46" Fill="#6E6395" />
+                    <Ellipse Canvas.Left="40" Canvas.Top="42" Width="56" Height="50" Fill="#7B6FA6" />
+                    <Polygon Points="46,56 50,28 72,44" Fill="#7B6FA6" />
+                    <Polygon Points="74,44 94,30 96,58" Fill="#7B6FA6" />
+                    <Polyline Points="54,66 60,70 66,66" Stroke="#2B2340" StrokeThickness="2.5" StrokeLineCap="Round" />
+                    <Polyline Points="74,66 80,70 86,66" Stroke="#2B2340" StrokeThickness="2.5" StrokeLineCap="Round" />
+                    <TextBlock Text="z Z" Canvas.Left="108" Canvas.Top="16" Foreground="#A78BFA" FontSize="15" />
+                  </Canvas>
+                </Viewbox>
+              </StackPanel>
             </Grid>
           </glass:GlassPanel>
 
-          <!-- CENTER WORKSPACE -->
-          <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Margin="6,10">
-            <!-- Header card -->
-            <glass:GlassPanel Grid.Row="0" Preset="Regular" CornerRadius="16" Padding="16,12" Margin="0,0,0,10">
-              <StackPanel Spacing="10">
+          <!-- Center -->
+          <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Margin="4,0">
+            <Border Grid.Row="0" Classes="card" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
+              <StackPanel Spacing="6">
                 <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                      <TextBlock Text="{Binding WorkTitleText}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
-                      <Border Background="#2D2346" CornerRadius="8" Padding="8,2" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding WorkStatusBadge}" FontSize="11" Foreground="#A78BFA" />
-                      </Border>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                      <TextBlock Text="⑂ main" Classes="caption" />
-                      <TextBlock Text="•" Classes="caption" />
-                      <TextBlock Text="{Binding ProjectDir}" Classes="caption" MaxWidth="360" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Text="•" Classes="caption" />
-                      <TextBlock Text="{Binding ModelText}" Classes="caption" />
-                    </StackPanel>
-                  </StackPanel>
-                  <TextBlock Grid.Column="1" Text="{Binding WorkClockText}" Classes="caption" VerticalAlignment="Center" FontSize="15" />
+                  <TextBlock Text="{Binding WorkTitleText}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                  <TextBlock Grid.Column="1" Text="{Binding WorkStatusBadge}" Classes="caption" Foreground="{DynamicResource AccentBrush}" />
                 </Grid>
-                <!-- Metadata strip -->
-                <Border Background="#12131B" CornerRadius="10" Padding="10,6">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Orientation="Horizontal" Spacing="14">
-                      <TextBlock Text="{Binding PermissionModeText, StringFormat='{}⚡ {0}'}" Classes="caption" />
-                      <TextBlock Text="{Binding RunningTaskId, StringFormat='{}任务 {0}'}" Classes="caption" MaxWidth="260" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                    <TextBlock Grid.Column="1" Text="{Binding WorkStatusBadge}" Classes="caption" Foreground="#65C995" />
-                  </Grid>
-                </Border>
+                <TextBlock Text="{Binding ProjectDir}" Classes="caption" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-            </glass:GlassPanel>
+            </Border>
 
-            <!-- Scrollable content -->
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="4,2,4,2">
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="2">
               <Grid>
-                <!-- Work page -->
-                <StackPanel IsVisible="{Binding IsWork}" Spacing="10">
-                  <ItemsControl ItemsSource="{Binding Messages}" />
-                  <Border Classes="card" CornerRadius="14" Padding="14" Margin="0,0,0,8">
-                    <StackPanel Spacing="10">
-                      <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="☰ 执行计划" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
-                        <TextBlock Grid.Column="1" Text="{Binding PlanStatusBadge}" Classes="caption" />
-                      </Grid>
-                      <ItemsControl ItemsSource="{Binding PlanSteps}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate>
-                            <Border CornerRadius="8" Padding="10,7" Margin="0,2" Background="#171826">
-                              <Grid ColumnDefinitions="28,*,Auto">
-                                <TextBlock Text="{Binding Icon}" FontSize="14" Foreground="#A78BFA" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="{Binding Title}" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="2" Text="{Binding StateLabel}" Classes="caption" Margin="12,0,0,0" VerticalAlignment="Center" />
+                <!-- Work: real empty state OR live plan + conversation + tools -->
+                <StackPanel IsVisible="{Binding IsWork}">
+                  <StackPanel IsVisible="{Binding HasNoMessages}" Spacing="16" Margin="24,30" HorizontalAlignment="Center" MaxWidth="520">
+                    <Viewbox Width="140" Height="110" HorizontalAlignment="Center">
+                      <Canvas Width="160" Height="120">
+                        <Ellipse Canvas.Left="26" Canvas.Top="86" Width="108" Height="22" Fill="#3A2E66" Opacity="0.55" />
+                        <Ellipse Canvas.Left="36" Canvas.Top="50" Width="86" Height="46" Fill="#6E6395" />
+                        <Ellipse Canvas.Left="40" Canvas.Top="42" Width="56" Height="50" Fill="#7B6FA6" />
+                        <Polygon Points="46,56 50,28 72,44" Fill="#7B6FA6" />
+                        <Polygon Points="74,44 94,30 96,58" Fill="#7B6FA6" />
+                        <Polyline Points="54,66 60,70 66,66" Stroke="#2B2340" StrokeThickness="2.5" StrokeLineCap="Round" />
+                        <Polyline Points="74,66 80,70 86,66" Stroke="#2B2340" StrokeThickness="2.5" StrokeLineCap="Round" />
+                      </Canvas>
+                    </Viewbox>
+                    <TextBlock Text="准备开始你的第一个任务" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <TextBlock Text="在下方输入你想让 Mimicry 完成的事，或从下面的示例开始。"
+                               Classes="caption" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                      <Button Content="帮我看看当前目录有什么文件" Command="{Binding StarterPromptCommand}" CommandParameter="请列出当前项目目录的结构并简要说明" Margin="4" Padding="10,6" FontSize="12" />
+                      <Button Content="解释这个项目怎么运行" Command="{Binding StarterPromptCommand}" CommandParameter="阅读 README，告诉我这个项目如何编译和运行" Margin="4" Padding="10,6" FontSize="12" />
+                      <Button Content="修复一个编译错误" Command="{Binding StarterPromptCommand}" CommandParameter="检查当前项目是否有编译错误，先说明原因再修复" Margin="4" Padding="10,6" FontSize="12" />
+                    </WrapPanel>
+                  </StackPanel>
+
+                  <StackPanel IsVisible="{Binding HasAnyMessages}" Spacing="10">
+                    <ItemsControl ItemsSource="{Binding Messages}" />
+                    <Border Classes="card" CornerRadius="12" Padding="12" Margin="0,4,0,8" IsVisible="{Binding HasPlanSteps}">
+                      <StackPanel Spacing="8">
+                        <TextBlock Text="执行计划" FontWeight="SemiBold" FontSize="13" />
+                        <ItemsControl ItemsSource="{Binding PlanSteps}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Grid ColumnDefinitions="24,*,Auto" Margin="0,3">
+                                <TextBlock Text="{Binding Icon}" Foreground="#A78BFA" />
+                                <TextBlock Grid.Column="1" Text="{Binding Title}" TextWrapping="Wrap" FontSize="13" />
+                                <TextBlock Grid.Column="2" Text="{Binding StateLabel}" Classes="caption" Margin="10,0,0,0" FontSize="12" />
                               </Grid>
-                            </Border>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      <TextBlock IsVisible="{Binding HasNoPlanSteps}" Text="{Binding PlanText}" Classes="caption" TextWrapping="Wrap" />
-                    </StackPanel>
-                  </Border>
-                  <ItemsControl ItemsSource="{Binding ToolActivity}" />
-                </StackPanel>
-
-                <StackPanel IsVisible="{Binding IsToolActivity}" Spacing="10">
-                  <TextBlock Text="工具活动" Classes="heading" />
-                  <ItemsControl ItemsSource="{Binding ToolActivity}" />
-                </StackPanel>
-
-                <StackPanel IsVisible="{Binding IsProjects}" Spacing="14">
-                  <TextBlock Text="项目" Classes="heading" />
-                  <TextBlock Text="项目列表页尚未接入运行时数据。" Classes="caption" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel IsVisible="{Binding IsActivity}" Spacing="14">
-                  <TextBlock Text="活动" Classes="heading" />
-                  <TextBlock Text="统一事件时间线尚未接入。" Classes="caption" TextWrapping="Wrap" />
-                  <TextBlock Text="智能体概览" FontWeight="SemiBold" Margin="0,8,0,0" />
-                  <ItemsControl ItemsSource="{Binding Agents}">
-                    <ItemsControl.ItemTemplate><DataTemplate>
-                      <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,3">
-                        <TextBlock Text="{Binding Name}" />
-                        <TextBlock Text="{Binding Status}" Classes="caption" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                       </StackPanel>
-                    </DataTemplate></ItemsControl.ItemTemplate>
-                  </ItemsControl>
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding ToolActivity}" />
+                  </StackPanel>
                 </StackPanel>
 
-                <StackPanel IsVisible="{Binding IsAutomations}" Spacing="14">
-                  <TextBlock Text="自动化" Classes="heading" />
-                  <TextBlock Text="自动化编辑器尚未集成。" Classes="caption" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel IsVisible="{Binding IsLibrary}" Spacing="14">
-                  <TextBlock Text="资料库" Classes="heading" />
-                  <TextBlock Text="技能、工具与资源列表尚未整理到此页面。" Classes="caption" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel IsVisible="{Binding IsIntegrations}" Spacing="14">
-                  <TextBlock Text="集成" Classes="heading" />
-                  <TextBlock Text="MCP 服务器与 Hooks 尚未接入运行时；自定义 API 在「设置」页配置。" Classes="caption" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <!-- Settings -->
-                <StackPanel IsVisible="{Binding IsSettings}" Spacing="14">
-                  <TextBlock Text="设置" Classes="heading" />
-                  <Border Classes="card" Padding="14">
-                    <StackPanel Spacing="8">
-                      <TextBlock Text="自定义 API（OpenAI 兼容）" FontWeight="SemiBold" />
-                      <TextBlock Text="密钥只保存在本机用户目录，不会写入项目。" Classes="caption" TextWrapping="Wrap" />
-                      <TextBox Text="{Binding NewProviderName, Mode=TwoWay}" Watermark="显示名称，例如 我的网关" />
-                      <TextBox Text="{Binding NewProviderBaseUrl, Mode=TwoWay}" Watermark="Base URL，例如 https://api.example.com/v1" />
-                      <TextBox Text="{Binding NewProviderApiKey, Mode=TwoWay}" PasswordChar="•" Watermark="API Key" />
-                      <TextBox Text="{Binding NewProviderModels, Mode=TwoWay}" Watermark="模型列表，逗号分隔，例如 gpt-4o,deepseek-chat" />
-                      <WrapPanel Orientation="Horizontal">
-                        <Button Content="测试连接" Command="{Binding TestProviderCommand}" Margin="0,0,8,0" />
-                        <Button Content="保存" Command="{Binding AddProviderCommand}" />
-                      </WrapPanel>
-                      <TextBlock Text="{Binding ProviderMessage}" Classes="caption" TextWrapping="Wrap" />
-                    </StackPanel>
-                  </Border>
-                  <TextBlock Text="已保存的自定义 Provider" FontWeight="SemiBold" />
-                  <ItemsControl ItemsSource="{Binding CustomProviders}">
+                <!-- Conversations list -->
+                <StackPanel IsVisible="{Binding IsConversations}" Spacing="12">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="会话列表" FontSize="18" FontWeight="Bold" />
+                    <Button Grid.Column="1" Content="新建会话" Command="{Binding NewSessionCommand}" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding Sessions}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
-                        <Border Classes="card" Padding="10" Margin="0,0,0,8">
+                        <Border Classes="card" CornerRadius="10" Padding="12" Margin="0,0,0,8">
                           <StackPanel Spacing="4">
-                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding BaseUrl}" Classes="caption" TextWrapping="Wrap" />
-                            <Button Content="删除" Command="{Binding $parent[Window].DataContext.RemoveProviderCommand}" CommandParameter="{Binding}" />
+                            <TextBlock Text="{Binding Id}" FontSize="12" />
+                            <TextBlock Text="{Binding MessageCount, StringFormat='{}消息数: {0}'}" Classes="caption" />
                           </StackPanel>
                         </Border>
                       </DataTemplate>
@@ -329,40 +242,84 @@
                   </ItemsControl>
                 </StackPanel>
 
-                <!-- Legacy menu targets -->
-                <StackPanel IsVisible="{Binding IsOverview}" Spacing="10">
-                  <TextBlock Text="概览" Classes="heading" />
-                  <TextBlock Text="{Binding ConnectionStatus}" />
-                  <TextBlock Text="{Binding ProjectDir}" Classes="caption" TextWrapping="Wrap" />
+                <!-- Tools & activity -->
+                <StackPanel IsVisible="{Binding IsToolActivity}" Spacing="10">
+                  <TextBlock Text="工具活动" FontSize="18" FontWeight="Bold" />
+                  <TextBlock Text="这里显示当前会话真实发生的工具调用，未运行任务时为空。" Classes="caption" TextWrapping="Wrap" />
+                  <ItemsControl ItemsSource="{Binding ToolActivity}" />
                 </StackPanel>
-                <StackPanel IsVisible="{Binding IsConversation}" Spacing="10">
-                  <ItemsControl ItemsSource="{Binding Messages}" />
+
+                <!-- Integrations = custom API (front and center) -->
+                <StackPanel IsVisible="{Binding IsIntegrations}" Spacing="14">
+                  <TextBlock Text="集成 · 自定义 API" FontSize="18" FontWeight="Bold" />
+                  <Border Classes="card" Padding="14">
+                    <StackPanel Spacing="8">
+                      <TextBlock Text="添加 OpenAI 兼容接口" FontWeight="SemiBold" />
+                      <TextBlock Text="例如讯飞星火 MaaS、DeepSeek 或其他兼容服务。保存后会立即出现在运行时模型列表中。" Classes="caption" TextWrapping="Wrap" />
+                      <TextBox Text="{Binding NewProviderName, Mode=TwoWay}" Watermark="显示名称（如 星火 MaaS）" />
+                      <TextBox Text="{Binding NewProviderBaseUrl, Mode=TwoWay}" Watermark="Base URL（可直接粘贴完整 /chat/completions 地址）" />
+                      <TextBox Text="{Binding NewProviderApiKey, Mode=TwoWay}" PasswordChar="•" Watermark="API Key" />
+                      <TextBox Text="{Binding NewProviderModels, Mode=TwoWay}" Watermark="模型名（留空则自动从接口发现），如 spark-x2.6" />
+                      <WrapPanel Orientation="Horizontal">
+                        <Button Content="测试连接" Command="{Binding TestProviderCommand}" Margin="0,0,8,0" />
+                        <Button Content="保存并添加" Command="{Binding AddProviderCommand}" />
+                      </WrapPanel>
+                      <TextBlock Text="{Binding ProviderMessage}" Classes="caption" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="已保存的连接（点选可直接切换使用）" FontWeight="SemiBold" />
+                  <ItemsControl ItemsSource="{Binding CustomProviders}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Classes="card" Padding="12" Margin="0,0,0,8">
+                          <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding BaseUrl}" Classes="caption" TextWrapping="Wrap" />
+                            <WrapPanel Orientation="Horizontal">
+                              <Button Content="使用此接口" Margin="0,0,8,0"
+                                      Command="{Binding $parent[Window].DataContext.UseCustomProviderCommand}" CommandParameter="{Binding}" />
+                              <Button Content="删除" Command="{Binding $parent[Window].DataContext.RemoveProviderCommand}" CommandParameter="{Binding}" />
+                            </WrapPanel>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+                <!-- Settings: theme + model + runtime -->
+                <StackPanel IsVisible="{Binding IsSettings}" Spacing="14">
+                  <TextBlock Text="设置" FontSize="18" FontWeight="Bold" />
+                  <Border Classes="card" Padding="14">
+                    <StackPanel Spacing="8">
+                      <TextBlock Text="外观与模型" FontWeight="SemiBold" />
+                      <Button Content="{Binding IsDarkTheme, StringFormat='{}深色主题: {0}'}" HorizontalAlignment="Left" Command="{Binding ThemeToggleCommand}" />
+                      <TextBlock Text="模型" Classes="caption" />
+                      <TextBox Text="{Binding ModelInput, Mode=TwoWay}" Watermark="输入模型 ID，如 spark-x2.6" />
+                      <Button Content="应用模型" Command="{Binding ApplyModelCommand}" HorizontalAlignment="Left" />
+                      <TextBlock Text="内置 Provider（不含自定义 API，自定义在「集成」页）" Classes="caption" TextWrapping="Wrap" Margin="0,6,0,0" />
+                      <ComboBox ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <Button Content="切换内置 Provider" Command="{Binding ApplyProviderCommand}" HorizontalAlignment="Left" />
+                    </StackPanel>
+                  </Border>
                 </StackPanel>
               </Grid>
             </ScrollViewer>
 
-            <!-- Composer (floating glass) -->
-            <glass:GlassPanel Grid.Row="2" Preset="Regular" CornerRadius="16" Padding="12" Margin="0,8,0,0">
+            <!-- Composer -->
+            <glass:GlassPanel Grid.Row="2" Preset="Clear" CornerRadius="14" Padding="12" Margin="0,10,0,0">
               <StackPanel Spacing="8">
                 <TextBox Name="PromptBox" Text="{Binding Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
-                         MinHeight="44" MaxHeight="130" Background="Transparent" BorderThickness="0"
-                         Watermark="输入任务，或使用 / 命令…" KeyDown="PromptKeyDown" Foreground="{DynamicResource PrimaryTextBrush}" />
+                         MinHeight="42" MaxHeight="120" Background="Transparent" BorderThickness="0"
+                         Watermark="输入任务，按 Enter 发送…" KeyDown="PromptKeyDown" Foreground="{DynamicResource PrimaryTextBrush}" />
                 <Grid ColumnDefinitions="*,Auto">
-                  <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="#222233" CornerRadius="6" Padding="7,2" Margin="0,0,6,0">
-                      <TextBlock Text="@ 文件引用" Classes="caption" FontSize="11" />
-                    </Border>
-                    <Border Background="#222233" CornerRadius="6" Padding="7,2" Margin="0,0,6,0">
-                      <TextBlock Text="/ 命令" Classes="caption" FontSize="11" />
-                    </Border>
-                    <Border Background="#222233" CornerRadius="6" Padding="7,2">
-                      <TextBlock Text="? 帮助" Classes="caption" FontSize="11" />
-                    </Border>
-                  </WrapPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button Content="{Binding PermissionModeText}" Padding="10,3" Command="{Binding NavigateCommand}" CommandParameter="Settings" />
-                    <Button Name="SendButton" Content="➤" Width="40" Height="34" Padding="0" CornerRadius="17"
-                            Background="#A78BFA" Foreground="#14121B" FontSize="16"
+                  <TextBlock Text="Enter 发送 · Shift+Enter 换行" Classes="caption" FontSize="11" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button Content="中断" Command="{Binding InterruptCommand}" FontSize="12" Padding="10,4" />
+                    <Button Name="SendButton" Content="发送" Width="76" CornerRadius="16" Padding="0,5"
+                            Background="#A78BFA" Foreground="#14121B" FontWeight="SemiBold"
                             Command="{Binding SendCommand}" IsEnabled="{Binding IsConnected}" />
                   </StackPanel>
                 </Grid>
@@ -370,114 +327,70 @@
             </glass:GlassPanel>
           </Grid>
 
-          <!-- RIGHT INSPECTOR -->
-          <glass:GlassPanel Grid.Column="2" Preset="Subtle" CornerRadius="14" Margin="5,10,10,10" Padding="14">
+          <!-- Right Inspector: read-only live status -->
+          <glass:GlassPanel Grid.Column="2" Preset="Clear" CornerRadius="14" Margin="8,0,0,0" Padding="14">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel Spacing="14">
-                <Border Background="#1C1D29" CornerRadius="9" Padding="8,5">
-                  <TextBlock Text="ⓘ  Inspector" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="SemiBold" />
-                </Border>
-
-                <!-- Session status -->
+                <TextBlock Text="运行状态" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
                 <StackPanel Spacing="6">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="☰ 会话状态" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="13" FontWeight="SemiBold" />
-                    <TextBlock Grid.Column="1" Text="{Binding WorkStatusBadge}" Foreground="#65C995" FontSize="12" />
-                  </Grid>
-                  <ProgressBar Minimum="0" Maximum="100" Value="{Binding PendingPermissionCount, FallbackValue=0}" Height="6" Foreground="#A78BFA" Background="#2A2B3A" />
+                  <Grid ColumnDefinitions="Auto,*"><TextBlock Text="连接" Classes="caption" Width="56" /><TextBlock Grid.Column="1" Text="{Binding ConnectionStatus}" FontSize="12" TextWrapping="Wrap" /></Grid>
+                  <Grid ColumnDefinitions="Auto,*"><TextBlock Text="模型" Classes="caption" Width="56" /><TextBlock Grid.Column="1" Text="{Binding ModelText}" FontSize="12" TextWrapping="Wrap" /></Grid>
+                  <Grid ColumnDefinitions="Auto,*"><TextBlock Text="模式" Classes="caption" Width="56" /><TextBlock Grid.Column="1" Text="{Binding PermissionModeText}" FontSize="12" /></Grid>
+                  <Grid ColumnDefinitions="Auto,*"><TextBlock Text="工具" Classes="caption" Width="56" /><TextBlock Grid.Column="1" Text="{Binding ToolsCountText}" FontSize="12" /></Grid>
+                  <TextBlock Text="{Binding ApiKeyStatus}" Classes="caption" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
 
-                <!-- Model -->
-                <StackPanel Spacing="6">
-                  <TextBlock Text="ⓘ 模型信息" FontWeight="SemiBold" FontSize="13" />
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="模型" Classes="caption" />
-                    <TextBlock Grid.Column="1" Text="{Binding ModelText}" FontSize="12" MaxWidth="150" TextTrimming="CharacterEllipsis" />
-                  </Grid>
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="模式" Classes="caption" />
-                    <TextBlock Grid.Column="1" Text="{Binding PermissionModeText}" FontSize="12" />
-                  </Grid>
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="工具" Classes="caption" />
-                    <TextBlock Grid.Column="1" Text="{Binding ToolsCountText}" FontSize="12" />
-                  </Grid>
+                <Separator />
+
+                <StackPanel Spacing="4">
+                  <TextBlock Text="当前会话" FontSize="13" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding SessionIdText}" Classes="caption" FontSize="11" TextWrapping="Wrap" />
+                  <TextBlock Text="工作目录" Classes="caption" Margin="0,4,0,0" />
+                  <TextBlock Text="{Binding ProjectDir}" Classes="caption" FontSize="11" TextWrapping="Wrap" />
                 </StackPanel>
 
-                <!-- Workspace -->
-                <StackPanel Spacing="6">
-                  <TextBlock Text="▣ 工作区信息" FontWeight="SemiBold" FontSize="13" />
-                  <TextBlock Text="{Binding ProjectDir}" Classes="caption" TextWrapping="Wrap" />
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="分支" Classes="caption" />
-                    <TextBlock Grid.Column="1" Text="未连接" FontSize="12" />
-                  </Grid>
-                </StackPanel>
+                <Separator />
 
-                <!-- Model switch -->
                 <StackPanel Spacing="6">
-                  <TextBlock Text="切换模型 / 提供商" Classes="caption" />
-                  <TextBox Text="{Binding ModelInput, Mode=TwoWay}" Watermark="模型 ID" FontSize="12" />
-                  <Button Content="应用模型" Command="{Binding ApplyModelCommand}" />
-                </StackPanel>
-
-                <!-- Permissions -->
-                <StackPanel Spacing="6">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="审批" FontWeight="SemiBold" FontSize="13" />
-                    <TextBlock Grid.Column="1" Text="{Binding PendingPermissionCount, StringFormat='{}{0}'}" Classes="caption" />
-                  </Grid>
+                  <TextBlock Text="权限审批" FontSize="13" FontWeight="SemiBold" />
                   <ItemsControl Name="PermissionsList" ItemsSource="{Binding Permissions}" />
-                  <TextBlock Text="无待审批请求" Classes="caption" IsVisible="{Binding IsConnected}" />
+                  <TextBlock Text="无待审批请求" Classes="caption" FontSize="11" />
                 </StackPanel>
               </StackPanel>
             </ScrollViewer>
           </glass:GlassPanel>
         </Grid>
 
-        <!-- ================= STATUS STRIP ================= -->
-        <Border Grid.Row="2" Background="#0E1018" Padding="14,0">
+        <!-- Status strip -->
+        <Border Grid.Row="2" Background="#0C0E16" Padding="14,0">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Name="NoticeText" Text="{Binding Notice}" Classes="caption" FontSize="11"
-                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-              <TextBlock Text="{Binding SessionFooterText}" Classes="caption" FontSize="11" VerticalAlignment="Center" />
-              <Button Content="输出面板" Padding="8,0" FontSize="11" Command="{Binding ToggleBottomCommand}" />
+            <TextBlock Name="NoticeText" Text="{Binding Notice}" Classes="caption" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <TextBlock Text="{Binding SessionFooterText}" Classes="caption" FontSize="11" />
+              <Button Content="底部面板" Padding="8,0" FontSize="11" Command="{Binding ToggleBottomCommand}" />
             </StackPanel>
           </Grid>
         </Border>
       </Grid>
 
-      <!-- Dockable bottom panel overlay: shown only when toggled on -->
-      <Border Grid.Row="0" IsVisible="{Binding BottomVisible}" Background="#F012141E" CornerRadius="0,0,12,12"
-              VerticalAlignment="Bottom" Height="210" Margin="0,0,0,28">
+      <Border Grid.Row="0" IsVisible="{Binding BottomVisible}" Background="#F012141E" CornerRadius="0,0,12,12" VerticalAlignment="Bottom" Height="200" Margin="0,0,0,28">
         <TabControl Margin="10,4" Background="Transparent">
-          <TabItem Header="日志">
+          <TabItem Header="运行时日志">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
               <ItemsControl ItemsSource="{Binding Logs}" Margin="8">
                 <ItemsControl.ItemTemplate><DataTemplate><SelectableTextBlock Text="{Binding}" FontFamily="Consolas, monospace" FontSize="12" /></DataTemplate></ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
           </TabItem>
-          <TabItem Header="测试"><TextBlock Margin="14" Text="尚未接入：GUI 未收集测试结果。" TextWrapping="Wrap" /></TabItem>
-          <TabItem Header="构建输出"><TextBlock Margin="14" Text="尚未接入：GUI 未执行构建。" TextWrapping="Wrap" /></TabItem>
-          <TabItem Header="终端输出（非 PTY）">
+          <TabItem Header="执行命令">
             <Grid RowDefinitions="Auto,*" Margin="8" DataContext="{Binding $parent[Window].Runner}">
               <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
-                <TextBox Name="CommandBox" Text="{Binding Command, Mode=TwoWay}" Watermark="显式用户命令（在运行时项目目录执行）" />
+                <TextBox Name="CommandBox" Text="{Binding Command, Mode=TwoWay}" Watermark="在项目目录执行一条命令" />
                 <Button Name="RunCommandButton" Grid.Column="1" Content="运行" Click="RunCommandClicked" Margin="8,0" />
                 <Button Grid.Column="2" Content="停止" Click="StopCommandClicked" />
               </Grid>
-              <TextBox Grid.Row="1" Text="{Binding Output}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
-                       FontFamily="Consolas, monospace" />
+              <TextBox Grid.Row="1" Text="{Binding Output}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" FontFamily="Consolas, monospace" />
             </Grid>
-          </TabItem>
-          <TabItem Header="菜单">
-            <WrapPanel Margin="14" Orientation="Horizontal">
-              <Button Content="退出 GUI（保留运行时）" Click="CloseClicked" Margin="0,0,10,0" />
-              <Button Content="进入/退出全屏" Click="FullscreenClicked" Margin="0,0,10,0" />
-              <Button Content="关闭运行时…" Click="ShutdownClicked" />
-            </WrapPanel>
           </TabItem>
         </TabControl>
       </Border>

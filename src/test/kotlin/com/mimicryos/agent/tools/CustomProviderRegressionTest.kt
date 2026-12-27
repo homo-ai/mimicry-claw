@@ -13,7 +13,7 @@ import com.mimicryos.agent.provider.Protocol
 import com.mimicryos.agent.provider.ProtocolType
 import com.mimicryos.agent.provider.ModelInfo
 import com.mimicryos.agent.provider.ModelCapabilities
-import com.mimicryos.agent.provider.ValidationResult
+import com.mimicryos.agent.core.ValidationResult
 import com.mimicryos.agent.provider.AuthResult
 import com.mimicryos.agent.provider.APIEvent
 import com.mimicryos.agent.provider.normalizeBaseUrl

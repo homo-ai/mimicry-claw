@@ -49,9 +49,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         NavigateCommand = new RelayCommand<string>(p => CurrentPage = p ?? "Overview");
         ToggleBottomCommand = new RelayCommand(() => BottomVisible = !BottomVisible);
         ThemeToggleCommand = new RelayCommand(() => IsDarkTheme = !IsDarkTheme);
+        Messages.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(HasAnyMessages)); OnPropertyChanged(nameof(HasNoMessages)); };
+        StarterPromptCommand = new RelayCommand<string>(text => { if (!string.IsNullOrWhiteSpace(text)) { Prompt = text; OnPropertyChanged(nameof(HasPromptText)); } });
         AddProviderCommand = new AsyncRelayCommand(() => RequestAsync(SaveCustomProviderAsync));
         TestProviderCommand = new AsyncRelayCommand(() => RequestAsync(TestCustomProviderAsync));
         RemoveProviderCommand = new AsyncRelayCommand<CustomProviderInfo>(p => RequestAsync((client, ct) => RemoveCustomProviderAsync(client, p, ct)));
+        UseCustomProviderCommand = new AsyncRelayCommand<CustomProviderInfo>(p => RequestAsync((client, ct) => UseCustomProviderAsync(client, p, ct)));
     }
 
     public ObservableCollection<SessionSummary> Sessions { get; } = new();
@@ -76,9 +79,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public IRelayCommand<string> NavigateCommand { get; }
     public IRelayCommand ToggleBottomCommand { get; }
     public IRelayCommand ThemeToggleCommand { get; }
+    public IRelayCommand<string> StarterPromptCommand { get; }
     public IAsyncRelayCommand AddProviderCommand { get; }
     public IAsyncRelayCommand TestProviderCommand { get; }
     public IAsyncRelayCommand<CustomProviderInfo> RemoveProviderCommand { get; }
+    public IAsyncRelayCommand<CustomProviderInfo> UseCustomProviderCommand { get; }
 
     private string _newProviderName = "";
     public string NewProviderName { get => _newProviderName; set => SetProperty(ref _newProviderName, value); }
@@ -120,6 +125,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ProviderMessage = result.Message;
     }
 
+    private async Task UseCustomProviderAsync(RuntimeClient client, CustomProviderInfo? provider, CancellationToken ct)
+    {
+        if (provider is null) return;
+        await client.SetProviderAsync(provider.Id, ct);
+        if (provider.Models.Count > 0)
+        {
+            await client.SetModelAsync(provider.Models[0], ct);
+            ModelInput = provider.Models[0];
+        }
+        ProviderMessage = $"已切换到「{provider.Name}」";
+        var snapshot = await client.SnapshotAsync(ct);
+        ApplySnapshot(snapshot);
+    }
+
     private async Task RemoveCustomProviderAsync(RuntimeClient client, CustomProviderInfo? provider, CancellationToken ct)
     {
         if (provider is null) return;
@@ -144,9 +163,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private string _connectionStatus = "未连接运行时";
     public string ConnectionStatus { get => _connectionStatus; private set => SetProperty(ref _connectionStatus, value); }
+    public bool HasAnyMessages => Messages.Count > 0;
+    public bool HasNoMessages => Messages.Count == 0;
+    public string SessionIdText => string.IsNullOrWhiteSpace(ActiveSessionId) ? "尚未创建会话" : ActiveSessionId;
+    public string ProjectShortText => string.IsNullOrWhiteSpace(ProjectDir) ? "mimicry-claw" : (System.IO.Path.GetFileName(ProjectDir.TrimEnd('/', '\\')) is { Length: > 0 } s ? s : ProjectDir);
     public string WorkTitleText => CurrentPage switch
     {
-        "Work" => "工作台",
+        "Work" => string.IsNullOrWhiteSpace(ActiveSessionId) ? "新任务" : "任务详情",
         "Projects" => "项目",
         "Activity" => "活动",
         "Automations" => "自动化",
@@ -191,7 +214,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private SessionSummary? _selectedSession;
     public SessionSummary? SelectedSession { get => _selectedSession; set => SetProperty(ref _selectedSession, value); }
     private string _prompt = "";
-    public string Prompt { get => _prompt; set => SetProperty(ref _prompt, value); }
+    public string Prompt { get => _prompt; set { if (SetProperty(ref _prompt, value)) OnPropertyChanged(nameof(HasPromptText)); } }
+    public bool HasPromptText => !string.IsNullOrWhiteSpace(Prompt);
     private string _currentPage = "Work";
     public string CurrentPage
     {
@@ -202,6 +226,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(IsOverview));
             OnPropertyChanged(nameof(IsConversation));
             OnPropertyChanged(nameof(IsToolActivity));
+            OnPropertyChanged(nameof(IsConversations));
             OnPropertyChanged(nameof(IsWork));
             OnPropertyChanged(nameof(IsProjects));
             OnPropertyChanged(nameof(IsActivity));
@@ -216,12 +241,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsOverview => CurrentPage == "Overview";
     public bool IsConversation => CurrentPage == "Conversation";
     public bool IsToolActivity => CurrentPage == "Tool Activity";
+    public bool IsConversations => CurrentPage == "Conversations";
     private bool _bottomVisible = false;
     private bool _isDarkTheme = false;
     public bool IsDarkTheme { get => _isDarkTheme; set { if (SetProperty(ref _isDarkTheme, value)) ThemeChanged?.Invoke(this, value); } }
     public event EventHandler<bool>? ThemeChanged;
     public static readonly string[] NavPages = { "Work", "Projects", "Activity", "Automations", "Library", "Settings" };
-    public bool IsWork => CurrentPage == "Work" || CurrentPage == "Overview" || CurrentPage == "Conversation" || CurrentPage == "Tool Activity";
+    public bool IsWork => CurrentPage == "Work" || CurrentPage == "Overview" || CurrentPage == "Conversation";
     public string WorkStatusBadge => RunningTaskId != null ? "运行中" : "空闲";
     public bool HasRunningTask => RunningTaskId != null;
     public string WorkClockText => RunningTaskId != null ? "00:00:00" : "00:00:00";
@@ -387,6 +413,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SessionFooterText));
         OnPropertyChanged(nameof(ModelText));
         OnPropertyChanged(nameof(PermissionModeText));
+        OnPropertyChanged(nameof(HasAnyMessages));
+        OnPropertyChanged(nameof(HasNoMessages));
+        OnPropertyChanged(nameof(SessionIdText));
+        OnPropertyChanged(nameof(ProjectShortText));
+        OnPropertyChanged(nameof(WorkTitleText));
         Replace(Sessions, snapshot.Sessions);
         Replace(Tasks, snapshot.Tasks);
         Replace(Agents, snapshot.Agents);

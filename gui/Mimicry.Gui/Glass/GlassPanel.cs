@@ -7,59 +7,44 @@ using Mimicry.Gui.Glass.Rendering;
 namespace Mimicry.Gui.Glass;
 
 /// <summary>
-/// A container whose background is real Liquid Glass: it samples the pixels already
-/// rendered beneath it and runs a physical optics shader (Snell refraction, RGB
-/// dispersion, Fresnel rim, directional glare).
+/// A container with a Liquid Glass material background. Child controls stay normal
+/// Avalonia controls drawn on top, so text selection, IME and accessibility work.
 ///
-/// <para>
-/// Content placed inside (TextBlock, TextBox, ...) stays a normal Avalonia control and
-/// is drawn on top of the glass, so text selection, Chinese IME input and accessibility
-/// keep working. Only the material is custom-drawn.
-/// </para>
-///
-/// <para>
-/// The glass layer is drawn by a custom draw operation that never participates in hit
-/// testing, so input always reaches the real controls above it.
-/// </para>
+/// <para>Layered material:</para>
+/// <list type="number">
+/// <item><description>Base tint + edge border so the glass reads as a physical surface even over flat backgrounds or on non-GPU machines.</description></item>
+/// <item><description>Optional optical pass (refraction/dispersion/Fresnel shader) when a real GPU context is present.</description></item>
+/// </list>
 /// </summary>
 public class GlassPanel : Decorator
 {
     public static readonly StyledProperty<LiquidGlassPreset> PresetProperty =
         AvaloniaProperty.Register<GlassPanel, LiquidGlassPreset>(nameof(Preset), LiquidGlassPreset.Clear);
 
-    /// <summary>Corner radius in DIPs.</summary>
     public static readonly StyledProperty<double> CornerRadiusProperty =
-        AvaloniaProperty.Register<GlassPanel, double>(nameof(CornerRadius), 16.0);
+        AvaloniaProperty.Register<GlassPanel, double>(nameof(CornerRadius), 14.0);
 
-    /// <summary>G² continuous-corner smoothing (0 = circular arc, 1 = full Apple smoothing).</summary>
     public static readonly StyledProperty<double> SmoothingProperty =
         AvaloniaProperty.Register<GlassPanel, double>(nameof(Smoothing), 1.0);
 
-    /// <summary>Tint overlay. Alpha 0 keeps the glass fully transparent (crystal look).</summary>
     public static readonly StyledProperty<Color> TintProperty =
         AvaloniaProperty.Register<GlassPanel, Color>(nameof(Tint), Color.FromArgb(0, 255, 255, 255));
 
-    /// <summary>Chromatic dispersion gain; higher values spread RGB at the rim.</summary>
     public static readonly StyledProperty<double> DispersionProperty =
         AvaloniaProperty.Register<GlassPanel, double>(nameof(Dispersion), 7.0);
 
-    /// <summary>Refraction distance (studio scale). 0.05 matches the Clear preset.</summary>
     public static readonly StyledProperty<double> RefractionProperty =
         AvaloniaProperty.Register<GlassPanel, double>(nameof(Refraction), 0.05);
 
-    /// <summary>Index of refraction (1.0 = none, 1.40 = glass).</summary>
     public static readonly StyledProperty<double> IndexOfRefractionProperty =
         AvaloniaProperty.Register<GlassPanel, double>(nameof(IndexOfRefraction), 1.40);
 
-    /// <summary>Backdrop blur in DIPs. The Clear preset uses ~1 (visually sharp).</summary>
     public static readonly StyledProperty<double> BlurRadiusProperty =
         AvaloniaProperty.Register<GlassPanel, double>(nameof(BlurRadius), 1.0);
 
-    /// <summary>Fresnel rim highlight intensity.</summary>
     public static readonly StyledProperty<double> FresnelIntensityProperty =
         AvaloniaProperty.Register<GlassPanel, double>(nameof(FresnelIntensity), 0.20);
 
-    /// <summary>When false, skips the optics shader and paints a translucent fallback.</summary>
     public static readonly StyledProperty<bool> OpticsEnabledProperty =
         AvaloniaProperty.Register<GlassPanel, bool>(nameof(OpticsEnabled), true);
 
@@ -85,25 +70,33 @@ public class GlassPanel : Decorator
     public override void Render(DrawingContext context)
     {
         Size size = Bounds.Size;
-        if (size.Width < 2 || size.Height < 2)
-            return;
+        if (size.Width < 2 || size.Height < 2) return;
 
         double radius = Math.Clamp(CornerRadius, 0, Math.Min(size.Width, size.Height) / 2.0);
-        var fallbackGeometry = new RectangleGeometry(new Rect(size), radius, radius);
+        var shape = new RectangleGeometry(new Rect(size), radius, radius);
 
+        // 1) Base material body: translucent smoked glass so content is readable AND the
+        //    surface visibly separates from the background. Solid fallback mode (reduce
+        //    transparency / manual) uses near-opaque.
         if (!OpticsEnabled)
         {
-            // Explicit solid-ish fallback: reduce-transparency, software rendering and RDP.
-            context.DrawGeometry(new SolidColorBrush(Color.FromArgb(242, 21, 22, 30)), new Pen(new SolidColorBrush(Color.FromArgb(45, 167, 139, 250)), 1), fallbackGeometry);
+            context.DrawGeometry(new SolidColorBrush(Color.FromArgb(245, 20, 21, 29)), new Pen(new SolidColorBrush(Color.FromArgb(60, 167, 139, 250)), 1), shape);
             return;
         }
 
-        // No pre-fill here: anything painted before the custom draw would end up in
-        // the backdrop the shader samples. Tint is applied by the shader itself.
-        // A soft shadow under the glass gives it the floating depth the mockups have.
-        var shadowBrush = new SolidColorBrush(Color.FromArgb(40, 0, 0, 0));
-        context.DrawGeometry(shadowBrush, null, new RectangleGeometry(new Rect(0, 3, size.Width, size.Height), radius, radius));
+        byte tintAlpha = Preset switch
+        {
+            LiquidGlassPreset.Clear => 88,
+            LiquidGlassPreset.Subtle => 112,
+            _ => 128,
+        };
+        Color overlayColor = Color.FromArgb(tintAlpha, 26, 27, 42);
 
+        // Drop shadow under the floating surface (drawn first; it sits outside the glass
+        // silhouette except for a few pixels, and the shader captures with a small margin).
+        context.DrawGeometry(new SolidColorBrush(Color.FromArgb(45, 0, 0, 0)), null, new RectangleGeometry(new Rect(0, 4, size.Width, size.Height), radius, radius));
+
+        // 1) Glass optics pass (samples ambient backdrop, never itself).
         LiquidGlassRenderParams parameters = LiquidGlassRenderParams.ForPreset(Preset) with
         {
             Tint = Tint,
@@ -114,24 +107,30 @@ public class GlassPanel : Decorator
             FresnelIntensity = (float)Math.Max(0, FresnelIntensity),
         };
 
-        var shape = LiquidGlassShapeDescriptor.Create(
-            size.Width / 2.0,
-            size.Height / 2.0,
-            size.Width,
-            size.Height,
-            radius,
-            Smoothing);
-
-        ContinuousCornerMath.ContourData contour =
-            ContinuousCornerMath.BuildRectangleContour(size.Width, size.Height, radius, Smoothing);
+        var descriptor = LiquidGlassShapeDescriptor.Create(size.Width / 2.0, size.Height / 2.0, size.Width, size.Height, radius, Smoothing);
+        var contour = ContinuousCornerMath.BuildRectangleContour(size.Width, size.Height, radius, Smoothing);
 
         context.Custom(new LiquidGlassDrawOperation(
             new Rect(size),
-            new[] { shape },
+            new[] { descriptor },
             1,
             0f,
             0,
             contour,
             parameters));
+
+        // 2) Translucent tint veil ON TOP of glass for legibility (does not affect sampling).
+        context.DrawGeometry(new SolidColorBrush(overlayColor), null, shape);
+
+        // 3) Specular rim highlight: top-left bright, bottom-right subtle (gives the glass edge).
+        var rim = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+        };
+        rim.GradientStops.Add(new GradientStop(Color.FromArgb(120, 255, 255, 255), 0));
+        rim.GradientStops.Add(new GradientStop(Color.FromArgb(28, 167, 139, 250), 0.45));
+        rim.GradientStops.Add(new GradientStop(Color.FromArgb(85, 255, 255, 255), 1));
+        context.DrawGeometry(null, new Pen(rim, 1.2), shape);
     }
 }

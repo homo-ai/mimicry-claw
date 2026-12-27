@@ -100,17 +100,6 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="10,7" />
     </Style>
-    <Style Selector="Button.navpill">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Padding" Value="10,5" />
-      <Setter Property="CornerRadius" Value="8" />
-    </Style>
-    <Style Selector="Button.navpill:pointerover">
-      <Setter Property="Background" Value="{DynamicResource NavSelectedFillBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-    </Style>
     <Style Selector="Button.nav">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="Background" Value="Transparent" />
@@ -118,18 +107,6 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="10,8" />
       <Setter Property="CornerRadius" Value="8" />
-    </Style>
-    <Style Selector="ToggleButton.navpill">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Padding" Value="12,6" />
-      <Setter Property="CornerRadius" Value="8" />
-    </Style>
-    <Style Selector="ToggleButton.navpill:checked">
-      <Setter Property="Background" Value="{DynamicResource NavSelectedFillBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="ToggleButton.nav">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -145,7 +122,7 @@
       <Setter Property="Foreground" Value="{DynamicResource NavSelectedTextBrush}" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
-    <Style Selector="ToggleButton.nav:oldremoved">
+    <Style Selector="ToggleButton.nav:never">
       <Setter Property="Background" Value="{DynamicResource NavSelectedFillBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource NavSelectedTextBrush}" />
       <Setter Property="FontWeight" Value="SemiBold" />
