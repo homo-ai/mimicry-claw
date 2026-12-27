@@ -107,6 +107,18 @@ class RuntimeClient(val info: RuntimeInfo) {
         return json.decodeFromString(OkResponse.serializer(), response.body()).ok
     }
 
+    suspend fun listCustomProviders(): List<CustomProviderInfo> =
+        decode(send("GET", "/v1/providers/custom"))
+
+    suspend fun saveCustomProvider(request: CustomProviderRequest): OkResult =
+        decode(send("POST", "/v1/providers/custom", json.encodeToString(CustomProviderRequest.serializer(), request)))
+
+    suspend fun testCustomProvider(request: CustomProviderRequest): ProviderTestResult =
+        decode(send("POST", "/v1/providers/custom/test", json.encodeToString(CustomProviderRequest.serializer(), request)))
+
+    suspend fun removeCustomProvider(id: String): OkResult =
+        decode(send("DELETE", "/v1/providers/custom/$id"))
+
     suspend fun runtimeConfig(): RuntimeConfig = decode(send("GET", "/v1/config"))
 
     suspend fun shutdown(): Boolean {

@@ -11,6 +11,9 @@ import com.mimicryos.agent.provider.APIRequest
 import com.mimicryos.agent.provider.APIResponse
 import com.mimicryos.agent.provider.ModelProvider
 import com.mimicryos.agent.provider.ProviderCatalog
+import com.mimicryos.agent.provider.CustomProviderConfig
+import com.mimicryos.agent.provider.CustomProviderStore
+import com.mimicryos.agent.provider.customProviderToModelProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -52,12 +55,20 @@ class MimicryApplicationService(
 
     @Volatile private var currentProviderId = config.providerId
     @Volatile private var currentModel = config.model
+    private val customProviderStore = CustomProviderStore(CustomProviderStore.defaultFile())
     @Volatile private var activeSessionId: String? = null
     @Volatile private var closed = false
 
     override val events: SharedFlow<EventEnvelope> = eventBus.events
 
     init {
+        // Register user-defined provider connections before the runtime reports ready,
+        // so they are selectable from every frontend immediately.
+        runCatching {
+            customProviderStore.load().forEach { cfg ->
+                components.registry.registerProvider(customProviderToModelProvider(cfg))
+            }
+        }
         // B8: load MCP servers from the project config and connect for real.
         // Each connect performs the MCP initialize handshake; failures surface in logs,
         // and never appear as a connected server.
@@ -301,6 +312,68 @@ class MimicryApplicationService(
         currentModel = ProviderCatalog.defaultModel(normalized).ifBlank { currentModel }
         eventBus.emit(AgentEvent.LogEvent("info", "Provider changed to ${provider.name}", null))
         return true
+    }
+
+    override fun listCustomProviders(): List<CustomProviderInfo> =
+        customProviderStore.load().map { cfg ->
+            CustomProviderInfo(
+                id = cfg.id,
+                name = cfg.name,
+                baseUrl = cfg.baseUrl,
+                hasCredential = cfg.apiKey.isNotBlank(),
+                models = cfg.models,
+                protocol = cfg.protocol,
+            )
+        }
+
+    override suspend fun saveCustomProvider(request: CustomProviderRequest): OkResult {
+        val id = request.id.ifBlank {
+            "custom-" + request.name.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+        }
+        if (id.isBlank()) return OkResult(false, "Provider 名称不能为空")
+        if (request.baseUrl.isBlank()) return OkResult(false, "Base URL 不能为空")
+        if (ProviderCatalog.knownProviders().contains(id)) return OkResult(false, "该 ID 属于内置 Provider: $id")
+        val existing = customProviderStore.load().firstOrNull { it.id == id }
+        val cfg = CustomProviderConfig(
+            id = id,
+            name = request.name.ifBlank { id },
+            baseUrl = request.baseUrl.trim(),
+            apiKey = request.apiKey.ifBlank { existing?.apiKey ?: "" },
+            models = request.models.filter { it.isNotBlank() },
+            protocol = request.protocol,
+        )
+        customProviderStore.upsert(cfg)
+        components.registry.registerProvider(customProviderToModelProvider(cfg))
+        eventBus.emit(AgentEvent.LogEvent("info", "Custom provider saved: ${cfg.name} ($id)", null))
+        return OkResult(true)
+    }
+
+    override fun removeCustomProvider(id: String): OkResult {
+        val existing = customProviderStore.load().firstOrNull { it.id == id }
+            ?: return OkResult(false, "未找到自定义 Provider: $id")
+        customProviderStore.remove(id)
+        if (currentProviderId == id) {
+            currentProviderId = config.providerId
+            currentModel = ProviderCatalog.defaultModel(currentProviderId).ifBlank { currentModel }
+        }
+        eventBus.emit(AgentEvent.LogEvent("info", "Custom provider removed: ${existing.name} ($id)", null))
+        return OkResult(true)
+    }
+
+    override suspend fun testCustomProvider(request: CustomProviderRequest): ProviderTestResult {
+        val existing = customProviderStore.load().firstOrNull { it.id == request.id }
+        val apiKey = request.apiKey.ifBlank { existing?.apiKey ?: "" }
+        val (ok, message) = com.mimicryos.agent.provider.testCustomProvider(
+            CustomProviderConfig(
+                id = request.id.ifBlank { "probe" },
+                name = request.name.ifBlank { "probe" },
+                baseUrl = request.baseUrl,
+                apiKey = apiKey,
+                models = request.models,
+                protocol = request.protocol,
+            )
+        )
+        return ProviderTestResult(ok, message)
     }
 
     override fun runtimeConfig(): RuntimeConfig {

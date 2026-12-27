@@ -205,6 +205,27 @@ class RuntimeServer(
                     respond(exchange, if (ok) 200 else 400, OkResponse(ok, if (ok) null else "Unknown provider"))
                 }
 
+                path == "/v1/providers/custom" && method == "GET" ->
+                    respond(exchange, 200, application.listCustomProviders())
+
+                path == "/v1/providers/custom" && method == "POST" -> {
+                    val request = json.decodeFromString<CustomProviderRequest>(readBody(exchange))
+                    val result = application.saveCustomProvider(request)
+                    respond(exchange, if (result.ok) 200 else 400, result)
+                }
+
+                path == "/v1/providers/custom/test" && method == "POST" -> {
+                    val request = json.decodeFromString<CustomProviderRequest>(readBody(exchange))
+                    val result = application.testCustomProvider(request)
+                    respond(exchange, 200, result)
+                }
+
+                path.startsWith("/v1/providers/custom/") && method == "DELETE" -> {
+                    val id = path.removePrefix("/v1/providers/custom/")
+                    val result = application.removeCustomProvider(id)
+                    respond(exchange, if (result.ok) 200 else 400, result)
+                }
+
                 path == "/v1/config" && method == "GET" -> respond(exchange, 200, application.runtimeConfig())
 
                 path == "/v1/shutdown" && method == "POST" -> {
@@ -281,6 +302,9 @@ class RuntimeServer(
             is PermissionResolvedResponse -> json.encodeToString(PermissionResolvedResponse.serializer(), value)
             is AppSnapshot -> json.encodeToString(AppSnapshot.serializer(), value)
             is RuntimeConfig -> json.encodeToString(RuntimeConfig.serializer(), value)
+            is CustomProviderInfo -> json.encodeToString(CustomProviderInfo.serializer(), value)
+            is OkResult -> json.encodeToString(OkResult.serializer(), value)
+            is ProviderTestResult -> json.encodeToString(ProviderTestResult.serializer(), value)
             is TaskInfo -> json.encodeToString(TaskInfo.serializer(), value)
             is SessionSummary -> json.encodeToString(SessionSummary.serializer(), value)
             is SessionTranscript -> json.encodeToString(SessionTranscript.serializer(), value)
@@ -302,6 +326,10 @@ class RuntimeServer(
                         is TaskInfo -> json.encodeToString(
                             kotlinx.serialization.builtins.ListSerializer(TaskInfo.serializer()),
                             value.filterIsInstance<TaskInfo>(),
+                        )
+                        is CustomProviderInfo -> json.encodeToString(
+                            kotlinx.serialization.builtins.ListSerializer(CustomProviderInfo.serializer()),
+                            value.filterIsInstance<CustomProviderInfo>(),
                         )
                         else -> error("Unsupported list payload")
                     }

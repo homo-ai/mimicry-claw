@@ -2,6 +2,7 @@ package com.mimicryos.agent.app
 
 import com.mimicryos.agent.events.EventEnvelope
 import kotlinx.coroutines.flow.SharedFlow
+import com.mimicryos.agent.provider.CustomProviderConfig
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -136,6 +137,32 @@ data class RuntimeConfig(
 )
 
 @Serializable
+data class CustomProviderInfo(
+    val id: String,
+    val name: String,
+    val baseUrl: String,
+    val hasCredential: Boolean,
+    val models: List<String> = emptyList(),
+    val protocol: String = "openai-chat",
+)
+
+@Serializable
+data class CustomProviderRequest(
+    val id: String = "",
+    val name: String,
+    val baseUrl: String,
+    val apiKey: String = "",
+    val models: List<String> = emptyList(),
+    val protocol: String = "openai-chat",
+)
+
+@Serializable
+data class OkResult(val ok: Boolean, val error: String? = null)
+
+@Serializable
+data class ProviderTestResult(val ok: Boolean, val message: String)
+
+@Serializable
 data class TaskRequest(
     val prompt: String,
     val sessionId: String? = null,
@@ -173,6 +200,18 @@ interface ApplicationService {
 
     fun setModel(model: String)
     fun setProvider(providerId: String): Boolean
+
+    /** List user-defined provider connections. Credentials are never returned. */
+    fun listCustomProviders(): List<CustomProviderInfo>
+
+    /** Create or replace a custom provider connection and register it live. */
+    suspend fun saveCustomProvider(request: CustomProviderRequest): OkResult
+
+    /** Remove a custom provider connection. */
+    fun removeCustomProvider(id: String): OkResult
+
+    /** Probe a candidate connection for real; never reports success on input shape alone. */
+    suspend fun testCustomProvider(request: CustomProviderRequest): ProviderTestResult
 
     fun runtimeConfig(): RuntimeConfig
     fun shutdown()

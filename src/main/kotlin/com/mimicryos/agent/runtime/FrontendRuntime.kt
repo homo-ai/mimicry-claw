@@ -29,6 +29,11 @@ interface FrontendRuntime : AutoCloseable {
     fun setProvider(providerId: String): Boolean
     fun runtimeConfig(): RuntimeConfig
 
+    fun listCustomProviders(): List<CustomProviderInfo>
+    suspend fun saveCustomProvider(request: CustomProviderRequest): OkResult
+    suspend fun testCustomProvider(request: CustomProviderRequest): ProviderTestResult
+    fun removeCustomProvider(id: String): OkResult
+
     override fun close()
 }
 
@@ -53,6 +58,10 @@ class LocalFrontendRuntime(private val service: MimicryApplicationService) : Fro
     override fun setModel(model: String) = service.setModel(model)
     override fun setProvider(providerId: String): Boolean = service.setProvider(providerId)
     override fun runtimeConfig(): RuntimeConfig = service.runtimeConfig()
+    override fun listCustomProviders(): List<CustomProviderInfo> = service.listCustomProviders()
+    override suspend fun saveCustomProvider(request: CustomProviderRequest): OkResult = service.saveCustomProvider(request)
+    override suspend fun testCustomProvider(request: CustomProviderRequest): ProviderTestResult = service.testCustomProvider(request)
+    override fun removeCustomProvider(id: String): OkResult = service.removeCustomProvider(id)
 
     override fun close() {
         service.shutdown()
@@ -80,6 +89,10 @@ class RemoteFrontendRuntime(private val client: RuntimeClient) : FrontendRuntime
     override fun setModel(model: String) = runBlocking { client.setModel(model) }
     override fun setProvider(providerId: String): Boolean = runBlocking { client.setProvider(providerId) }
     override fun runtimeConfig(): RuntimeConfig = runBlocking { client.runtimeConfig() }
+    override fun listCustomProviders(): List<CustomProviderInfo> = runBlocking { client.listCustomProviders() }
+    override suspend fun saveCustomProvider(request: CustomProviderRequest): OkResult = client.saveCustomProvider(request)
+    override suspend fun testCustomProvider(request: CustomProviderRequest): ProviderTestResult = client.testCustomProvider(request)
+    override fun removeCustomProvider(id: String): OkResult = runBlocking { client.removeCustomProvider(id) }
 
     override fun close() {
         // Detaching from a runtime must not stop the runtime or the agent.

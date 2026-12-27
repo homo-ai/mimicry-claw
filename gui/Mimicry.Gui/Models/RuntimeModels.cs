@@ -107,6 +107,28 @@ public sealed class ProviderInfo
     public List<string> SupportedProtocols { get; init; } = new();
 }
 
+public sealed class CustomProviderInfo
+{
+    public string Id { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public string BaseUrl { get; init; } = string.Empty;
+    public bool HasCredential { get; init; }
+    public List<string> Models { get; init; } = new();
+    public string Protocol { get; init; } = "openai-chat";
+}
+
+public sealed class OkResult
+{
+    public bool Ok { get; init; }
+    public string? Error { get; init; }
+}
+
+public sealed class ProviderTestResult
+{
+    public bool Ok { get; init; }
+    public string Message { get; init; } = string.Empty;
+}
+
 public sealed class ToolInfo
 {
     public string Name { get; init; } = string.Empty;

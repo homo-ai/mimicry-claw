@@ -58,6 +58,7 @@ class TuiApp(
     private var scrollOffset = 0
     private var lastMaxScroll = 0
     private var input = ""
+    private var detailMode = false
 
     private data class Entry(val role: String, var text: String, var streaming: Boolean = false)
 
@@ -148,11 +149,20 @@ class TuiApp(
     }
 
     private fun normalLoop(readLine: (String) -> String?, writer: PrintWriter, ansi: Boolean): Int {
-        writer.println("Mimicry Claw - Normal Mode (${if (attached) "attached runtime" else "embedded runtime"})")
-        writer.println("Type a prompt, /help for commands, exit to quit.")
+        val snapshot0 = runCatching { runtime.snapshot() }.getOrNull()
+        if (ansi) writer.print("\u001B[38;5;141m")
+        writer.print("◈ MIMICRY CLAW")
+        if (ansi) writer.print("\u001B[0m")
+        writer.println("  ${if (attached) "attached runtime" else "embedded runtime"}")
+        if (snapshot0 != null) {
+            writer.println("${snapshot0.projectDir} · ${snapshot0.providerId}/${snapshot0.model} · ${snapshot0.permissionMode}")
+            writer.println("● ${if (snapshot0.tasks.any { it.status == TaskRunStatus.RUNNING }) "任务运行中" else "空闲"}")
+        }
+        writer.println("描述你想构建或修复的内容，输入 / 查看命令，exit 退出。")
+        writer.println()
         writer.flush()
         while (true) {
-            val line = readLine("mimicry> ") ?: break
+            val line = readLine("› ") ?: break
             val trimmed = line.trim()
             if (trimmed.isEmpty()) continue
             if (trimmed.equals("exit", true) || trimmed.equals("quit", true)) break
@@ -160,7 +170,7 @@ class TuiApp(
                 if (handleNormalSlash(trimmed, writer, ansi, readLine)) break
                 continue
             }
-            executeTaskNormal(trimmed, writer, readLine)
+            executeTaskNormal(trimmed, writer, readLine, ansi)
         }
         return 0
     }
@@ -169,6 +179,7 @@ class TuiApp(
         prompt: String,
         writer: PrintWriter,
         readLine: (String) -> String?,
+        ansi: Boolean,
     ) {
         val startSeq = try {
             runtime.snapshot().lastEventSeq
@@ -190,14 +201,14 @@ class TuiApp(
             val events = runCatching { runtime.eventHistory(lastSeq) }.getOrDefault(emptyList())
             for (envelope in events) {
                 lastSeq = envelope.seq
-                textActive = printNormalEvent(envelope.event, writer, textActive, readLine)
+                textActive = printNormalEvent(envelope.event, writer, textActive, readLine, ansi = true)
             }
             val current = runCatching { kotlinx.coroutines.runBlocking { runtime.awaitTask(task.id, 200) } }
                 .getOrNull() ?: task
             if (current.status.isTerminal) {
                 for (envelope in runCatching { runtime.eventHistory(lastSeq) }.getOrDefault(emptyList())) {
                     lastSeq = envelope.seq
-                    textActive = printNormalEvent(envelope.event, writer, textActive, readLine)
+                    textActive = printNormalEvent(envelope.event, writer, textActive, readLine, ansi = true)
                 }
                 if (textActive) writer.println()
                 when (current.status) {
@@ -224,11 +235,12 @@ class TuiApp(
         writer: PrintWriter,
         textActive: Boolean,
         readLine: (String) -> String?,
+        ansi: Boolean,
     ): Boolean {
         var active = textActive
         when (event) {
             is AgentEvent.TextDelta -> {
-                writer.print(event.text)
+                if (event.text.isNotEmpty()) writer.print(event.text)
                 writer.flush()
                 active = true
             }
@@ -240,75 +252,99 @@ class TuiApp(
             }
             is AgentEvent.ToolStarted -> {
                 if (active) writer.println()
-                writer.println("[tool] ${event.toolName}: ${event.summary}")
-                writer.flush()
                 active = false
+                val glyph = if (ansi) "\u001B[38;5;141m›\u001B[0m" else ">"
+                val running = if (ansi) "\u001B[38;5;214mrunning\u001B[0m" else "running"
+                writer.println()
+                writer.println("$glyph ${event.toolName.uppercase()} · $running")
+                if (event.summary.isNotBlank()) writer.println("  ${event.summary.take(200)}")
+                writer.flush()
             }
             is AgentEvent.ToolCompleted -> {
                 if (active) writer.println()
-                val first = event.output.lineSequence().firstOrNull().orEmpty().take(300)
-                writer.println("[tool] ${event.toolName} ${if (event.isError) "failed" else "ok"}: $first")
-                writer.flush()
                 active = false
+                val mark = if (event.isError) (if (ansi) "\u001B[38;5;203m✕\u001B[0m" else "x") else (if (ansi) "\u001B[38;5;114m✓\u001B[0m" else "ok")
+                val status = if (event.isError) "failed" else "ok"
+                writer.println("$mark ${event.toolName} · $status")
+                val out = event.output.trim()
+                if (out.isNotEmpty()) {
+                    val lines = out.lineSequence().take(8).toList()
+                    val numbered = lines.size > 1 || out.contains('\n')
+                    lines.forEachIndexed { i, line ->
+                        val prefix = if (numbered) String.format("%3d │ ", i + 1) else "    "
+                        writer.println(prefix + line.take(200))
+                    }
+                    if (out.lineSequence().count() > 8) {
+                        writer.println(if (ansi) "\u001B[2m  … Ctrl+O 展开完整输出\u001B[0m" else "  ... full output omitted")
+                    }
+                }
+                writer.flush()
             }
             is AgentEvent.ToolFailed -> {
                 if (active) writer.println()
-                writer.println("[tool] ${event.toolName} failed: ${event.error}")
-                writer.flush()
                 active = false
+                val mark = if (ansi) "\u001B[38;5;203m✕\u001B[0m" else "x"
+                writer.println("$mark ${event.toolName} · failed")
+                writer.println("  ${event.error.take(300)}")
+                writer.flush()
             }
             is AgentEvent.PermissionRequested -> {
                 if (active) writer.println()
-                writer.print("[permission] ${event.toolName}: ${event.reason} (${event.target}) - approve? [y/N] ")
+                writer.println()
+                val warn = if (ansi) "\u001B[38;5;214m!\u001B[0m" else "!"
+                writer.println("$warn 需要审批: ${event.toolName}")
+                writer.println("  目标: ${event.target}")
+                writer.println("  原因: ${event.reason}")
+                writer.print("  允许吗？[y/N] ")
                 writer.flush()
                 val answer = readLine("")?.trim()?.lowercase()
                 val approved = answer == "y" || answer == "yes"
                 val resolved = runCatching {
                     kotlinx.coroutines.runBlocking { runtime.respondPermission(event.requestId, approved) }
                 }.getOrDefault(false)
-                writer.println(if (resolved) (if (approved) "approved" else "denied") else "permission request no longer pending")
+                writer.println(if (resolved) (if (approved) "已批准" else "已拒绝") else "该请求已失效")
                 writer.flush()
                 active = false
             }
             is AgentEvent.FileChanged -> {
                 if (active) writer.println()
-                writer.println("[file] ${event.operation}: ${event.path}")
+                writer.println("· ${event.operation} ${event.path}")
                 writer.flush()
                 active = false
             }
             is AgentEvent.TaskFailed -> {
                 if (active) writer.println()
-                writer.println("[task] failed: ${event.error}")
+                writer.println(if (ansi) "\u001B[38;5;203m✕ 任务失败: ${event.error}\u001B[0m" else "x 任务失败: ${event.error}")
                 writer.flush()
                 active = false
             }
             is AgentEvent.TaskCancelled -> {
                 if (active) writer.println()
-                writer.println("[task] cancelled: ${event.reason}")
+                writer.println("· 任务已取消: ${event.reason}")
                 writer.flush()
                 active = false
             }
             is AgentEvent.SessionCreated -> {
                 if (active) writer.println()
-                writer.println("[session] ${event.sessionId}")
+                writer.println("· 会话 ${event.sessionId}")
                 writer.flush()
                 active = false
             }
             is AgentEvent.SessionResumed -> {
                 if (active) writer.println()
-                writer.println("[session] resumed ${event.sessionId} (${event.messageCount} messages)")
+                writer.println("· 已恢复会话 ${event.sessionId}（${event.messageCount} 条消息）")
                 writer.flush()
                 active = false
             }
             is AgentEvent.LogEvent -> {
                 if (active) writer.println()
-                writer.println("[log:${event.level}] ${event.message}")
+                writer.println("· [${event.level}] ${event.message}")
                 writer.flush()
                 active = false
             }
             is AgentEvent.ErrorEvent -> {
                 if (active) writer.println()
-                writer.println("[error] ${event.message}")
+                writer.println("✕ ${event.message}")
                 writer.flush()
                 active = false
             }
@@ -337,68 +373,68 @@ class TuiApp(
             "/sessions" -> {
                 val sessions = runCatching { kotlinx.coroutines.runBlocking { runtime.listSessions() } }
                     .getOrDefault(emptyList())
-                if (sessions.isEmpty()) writer.println("No sessions")
+                if (sessions.isEmpty()) writer.println("暂无会话")
                 else sessions.take(15).forEach { writer.println("${it.id}  messages=${it.messageCount}  lastActive=${java.time.Instant.ofEpochMilli(it.lastActiveAt)}") }
             }
             "/resume" -> {
                 if (argument.isNullOrBlank()) {
-                    writer.println("Usage: /resume <session-id>")
+                    writer.println("用法: /resume <会话ID>")
                 } else {
                     val session = runCatching { kotlinx.coroutines.runBlocking { runtime.resumeSession(argument) } }.getOrNull()
-                    if (session == null) writer.println("Session not found: $argument")
+                    if (session == null) writer.println("未找到会话: $argument")
                     else {
                         activeSessionId = session.id
-                        writer.println("Resumed ${session.id} (${session.messageCount} messages)")
+                        writer.println("已恢复 ${session.id}（${session.messageCount} 条消息）")
                     }
                 }
             }
             "/tools" -> {
                 val tools = runCatching { runtime.snapshot() }.getOrNull()?.tools.orEmpty()
-                if (tools.isEmpty()) writer.println("No snapshot available")
-                else tools.forEach { writer.println("${it.name.padEnd(18)} ${if (it.implemented) "implemented" else "stub"}") }
+                if (tools.isEmpty()) writer.println("暂无运行时快照")
+                else tools.forEach { writer.println("${it.name.padEnd(18)} ${if (it.implemented) "已实现" else "占位"}") }
             }
             "/providers" -> {
                 val providers = runCatching { runtime.snapshot() }.getOrNull()?.providers.orEmpty()
-                if (providers.isEmpty()) writer.println("No snapshot available")
-                else providers.forEach { writer.println("${it.id.padEnd(16)} ${it.name.padEnd(20)} ${if (it.configured) "configured" else "missing credentials"}") }
+                if (providers.isEmpty()) writer.println("暂无运行时快照")
+                else providers.forEach { writer.println("${it.id.padEnd(16)} ${it.name.padEnd(20)} ${if (it.configured) "已配置" else "缺少凭据"}") }
             }
             "/permissions" -> {
                 val pending = runCatching { runtime.snapshot() }.getOrNull()?.pendingPermissions.orEmpty()
-                if (pending.isEmpty()) writer.println("No pending permission requests")
+                if (pending.isEmpty()) writer.println("没有待审批请求")
                 else pending.forEach { writer.println("${it.id}  ${it.toolName}: ${it.reason} (${it.target})") }
             }
             "/approve", "/deny" -> {
                 val approved = command == "/approve"
                 val pending = runCatching { runtime.snapshot() }.getOrNull()?.pendingPermissions.orEmpty()
                 val requestId = argument ?: pending.firstOrNull()?.id
-                if (requestId == null) writer.println("No pending permission request")
+                if (requestId == null) writer.println("没有待审批请求")
                 else {
                     val resolved = runCatching {
                         kotlinx.coroutines.runBlocking { runtime.respondPermission(requestId, approved) }
                     }.getOrDefault(false)
-                    writer.println(if (resolved) "Permission ${if (approved) "approved" else "denied"}" else "Request not found (already resolved?)")
+                    writer.println(if (resolved) (if (approved) "已批准" else "已拒绝") else "请求不存在（可能已处理）")
                 }
             }
             "/interrupt" -> {
                 val interrupted = runCatching { kotlinx.coroutines.runBlocking { runtime.interrupt(activeTaskId) } }.getOrDefault(false)
-                writer.println(if (interrupted) "Interrupt requested" else "No running task")
+                writer.println(if (interrupted) "已请求中断" else "没有运行中的任务")
             }
             "/clear" -> {
                 if (ansi) writer.print("\u001B[2J\u001B[H") else repeat(40) { writer.println() }
             }
             "/model" -> {
-                if (argument.isNullOrBlank()) writer.println("Model: ${cachedSnapshot?.model ?: "unknown"}")
+                if (argument.isNullOrBlank()) writer.println("当前模型: ${cachedSnapshot?.model ?: "未知"}")
                 else {
                     runCatching { runtime.setModel(argument) }
-                    writer.println("Model set to $argument")
+                    writer.println("模型已切换为 $argument")
                 }
             }
             "/provider" -> {
-                if (argument.isNullOrBlank()) writer.println("Provider: ${cachedSnapshot?.providerId ?: "unknown"}")
-                else writer.println(if (runCatching { runtime.setProvider(argument) }.getOrDefault(false)) "Provider set to $argument" else "Unknown provider: $argument")
+                if (argument.isNullOrBlank()) writer.println("当前 Provider: ${cachedSnapshot?.providerId ?: "未知"}")
+                else writer.println(if (runCatching { runtime.setProvider(argument) }.getOrDefault(false)) "Provider 已切换为 $argument" else "未知 Provider: $argument")
             }
             "/quit", "/exit" -> return true
-            else -> writer.println("Unknown command: $command (try /help)")
+            else -> writer.println("未知命令: $command（输入 /help 查看）")
         }
         writer.flush()
         return false
@@ -490,6 +526,10 @@ class TuiApp(
                     12 -> { // Ctrl+L
                         synchronized(lock) { transcript.clear() }
                         scrollOffset = 0
+                        dirty = true
+                    }
+                    15 -> { // Ctrl+O: toggle detail view (full transcript)
+                        synchronized(lock) { detailMode = !detailMode }
                         dirty = true
                     }
                     13, 10 -> {
@@ -603,7 +643,7 @@ class TuiApp(
                 val providers = cachedSnapshot?.providers.orEmpty()
                 synchronized(lock) {
                     if (providers.isEmpty()) add("system", "No snapshot available yet")
-                    else providers.forEach { add("system", "${it.id}: ${if (it.configured) "configured" else "missing credentials"}") }
+                    else providers.forEach { add("system", "${it.id}: ${if (it.configured) "已配置" else "缺少凭据"}") }
                     dirty = true
                 }
             }
@@ -784,8 +824,11 @@ class TuiApp(
         val width = terminal.width.coerceAtLeast(40)
         val height = terminal.height.coerceAtLeast(10)
         val mainHeight = (height - 5).coerceAtLeast(3)
-        val leftWidth = ((width * 2) / 3).coerceAtLeast(20)
-        val rightWidth = (width - leftWidth - 1).coerceAtLeast(10)
+        // Responsive layout: at narrow widths the inspector is hidden so the
+        // transcript keeps usable width; at 100+ columns it is shown again.
+        val showInspector = width >= 100
+        val leftWidth = if (showInspector) ((width * 2) / 3).coerceAtLeast(20) else width
+        val rightWidth = if (showInspector) (width - leftWidth - 1).coerceAtLeast(10) else 0
 
         var leftLines: List<String> = emptyList()
         var rightLines: List<String> = emptyList()
@@ -810,8 +853,12 @@ class TuiApp(
         rows += "-".repeat(width)
         for (i in 0 until mainHeight) {
             val left = leftLines.getOrElse(i) { "" }
-            val right = rightLines.getOrElse(i) { "" }
-            rows += fit(left, leftWidth) + "|" + fit(right, rightWidth)
+            if (showInspector) {
+                val right = rightLines.getOrElse(i) { "" }
+                rows += fit(left, leftWidth) + "|" + fit(right, rightWidth)
+            } else {
+                rows += fit(left, leftWidth)
+            }
         }
         rows += "> " + fit(inputDisplay, width - 2)
         rows += fit(footerText(), width)
@@ -840,7 +887,7 @@ class TuiApp(
                 "permission" -> "[permission] "
                 "file" -> "[file] "
                 "system" -> "· "
-                "error" -> "! "
+                "error" -> "✕ "
                 "log" -> "· "
                 else -> ""
             }
@@ -853,25 +900,25 @@ class TuiApp(
         val snapshot = cachedSnapshot
         val task = snapshot?.tasks?.firstOrNull { it.id == activeTaskId }
         val lines = mutableListOf<String>()
-        lines += "INSPECTOR"
-        lines += "status   ${task?.status?.name ?: if (activeTaskId != null) "RUNNING" else "IDLE"}"
-        lines += "session  ${activeSessionId?.take(12) ?: "new"}"
-        lines += "provider ${snapshot?.providerId ?: "?"}"
-        lines += "model    ${snapshot?.model ?: "?"}"
-        lines += "usage    ${usageInput}/${usageOutput}"
-        lines += "events   ${snapshot?.lastEventSeq ?: 0}"
+        lines += "检查器"
+        lines += "状态   ${task?.status?.name ?: if (activeTaskId != null) "RUNNING" else "IDLE"}"
+        lines += "会话   ${activeSessionId?.take(12) ?: "新会话"}"
+        lines += "供应商 ${snapshot?.providerId ?: "?"}"
+        lines += "模型   ${snapshot?.model ?: "?"}"
+        lines += "用量   ${usageInput}/${usageOutput}"
+        lines += "事件   ${snapshot?.lastEventSeq ?: 0}"
         lines += ""
-        lines += "PENDING PERMISSIONS"
+        lines += "待审批"
         if (pendingPermissions.isEmpty()) lines += "  none"
         else pendingPermissions.values.take(6).forEach {
             lines += "  ! ${it.toolName}: ${it.reason}"
             lines += "    ${it.target}"
         }
         lines += ""
-        lines += "TOOLS"
+        lines += "工具"
         snapshot?.tools?.take(8)?.forEach { tool ->
             lines += "  ${if (tool.implemented) "[ok]" else "[--]"} ${tool.name}"
-        } ?: run { lines += "  no snapshot yet" }
+        } ?: run { lines += "  暂无快照" }
         return lines.map { fit(it, width) }
     }
 
@@ -883,12 +930,12 @@ class TuiApp(
             else -> "IDLE"
         }
         val mode = if (attached) "attached" else "embedded"
-        return " MIMICRY CLAW  ${snapshot?.providerId ?: "?"}/${snapshot?.model ?: "?"}  " +
-            "session=${activeSessionId?.take(8) ?: "new"}  task=$status  $mode"
+        return " ◈ MIMICRY CLAW  ${snapshot?.providerId ?: "?"}/${snapshot?.model ?: "?"}  " +
+            "会话=${activeSessionId?.take(8) ?: "新"}  任务=$status  $mode"
     }
 
     private fun footerText(): String =
-        " Ctrl+C ${if (activeTaskId != null) "interrupt" else "quit"}  Enter send  /help  PgUp/PgDn scroll  Ctrl+L clear"
+        " Ctrl+C ${if (activeTaskId != null) "中断" else "退出"}  Enter 发送  /help  PgUp/PgDn 滚动  Ctrl+L 清屏"
 
     private fun mainHeight(terminal: Terminal): Int = (terminal.height - 5).coerceAtLeast(3)
 
@@ -941,21 +988,21 @@ class TuiApp(
 
     companion object {
         private val NORMAL_HELP = """
-            Commands (all have real behavior):
-              /help                 Show this help
-              /status               Runtime and task status
-              /sessions             List persisted sessions
-              /resume <id>          Continue a session
-              /tools                List implemented and stub tools
-              /providers            Provider credential status
-              /permissions          List pending permission requests
-              /approve [id]         Approve a permission request
-              /deny [id]            Deny a permission request
-              /interrupt            Interrupt the running task
-              /clear                Clear the local transcript
-              /model <name>         Change model
-              /provider <id>        Change provider
-              /quit                 Exit the TUI (runtime keeps running)
+            Commands（均可真实执行）:
+              /help                 显示本帮助
+              /status               运行时与任务状态
+              /sessions             列出已保存的会话
+              /resume <id>          继续某个会话
+              /tools                列出已实现工具与占位工具
+              /providers            Provider 凭据状态
+              /permissions          待审批请求
+              /approve [id]         批准一个请求
+              /deny [id]            拒绝一个请求
+              /interrupt            中断当前任务
+              /clear                清屏
+              /model <name>         切换模型
+              /provider <id>        切换 Provider
+              /quit                 退出 TUI（运行时继续）
         """.trimIndent()
 
         private val FULL_HELP = """

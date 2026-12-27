@@ -86,6 +86,18 @@ public sealed class RuntimeClient : IDisposable
         EnsureLogicalSuccess(result, requireOk: true);
     }
 
+    public async Task<List<CustomProviderInfo>> ListCustomProvidersAsync(CancellationToken cancellationToken = default) =>
+        await SendJsonAsync<List<CustomProviderInfo>>(HttpMethod.Get, "v1/providers/custom", null, cancellationToken).ConfigureAwait(false);
+
+    public async Task<OkResult> SaveCustomProviderAsync(object request, CancellationToken cancellationToken = default) =>
+        await SendJsonAsync<OkResult>(HttpMethod.Post, "v1/providers/custom", request, cancellationToken).ConfigureAwait(false);
+
+    public async Task<ProviderTestResult> TestCustomProviderAsync(object request, CancellationToken cancellationToken = default) =>
+        await SendJsonAsync<ProviderTestResult>(HttpMethod.Post, "v1/providers/custom/test", request, cancellationToken).ConfigureAwait(false);
+
+    public async Task<OkResult> RemoveCustomProviderAsync(string id, CancellationToken cancellationToken = default) =>
+        await SendJsonAsync<OkResult>(HttpMethod.Delete, "v1/providers/custom/" + Uri.EscapeDataString(id), null, cancellationToken).ConfigureAwait(false);
+
     public async Task ShutdownAsync(CancellationToken cancellationToken = default)
     {
         var result = await SendJsonAsync<JsonElement>(HttpMethod.Post, "v1/shutdown", null, cancellationToken).ConfigureAwait(false);
