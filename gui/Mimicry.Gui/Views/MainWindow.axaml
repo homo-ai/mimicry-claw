@@ -131,19 +131,19 @@
               <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="4">
                   <TextBlock Text="Mimicry" FontWeight="SemiBold" Margin="8,12,8,10" />
-                  <ToggleButton Classes="nav" Content="工作台" IsChecked="{Binding IsWork, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="▶ 工作台" IsChecked="{Binding IsWork, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Work" />
-                  <ToggleButton Classes="nav" Content="项目" IsChecked="{Binding IsProjects, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="▤ 项目" IsChecked="{Binding IsProjects, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Projects" />
-                  <ToggleButton Classes="nav" Content="活动" IsChecked="{Binding IsActivity, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="◷ 活动" IsChecked="{Binding IsActivity, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Activity" />
-                  <ToggleButton Classes="nav" Content="自动化" IsChecked="{Binding IsAutomations, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="◉ 自动化" IsChecked="{Binding IsAutomations, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Automations" />
-                  <ToggleButton Classes="nav" Content="资料库" IsChecked="{Binding IsLibrary, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="▧ 资料库" IsChecked="{Binding IsLibrary, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Library" />
-                  <ToggleButton Classes="nav" Content="集成" IsChecked="{Binding IsIntegrations, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="⛓ 集成" IsChecked="{Binding IsIntegrations, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Integrations" />
-                  <ToggleButton Classes="nav" Content="设置" IsChecked="{Binding IsSettings, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="⚙ 设置" IsChecked="{Binding IsSettings, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Settings" />
                   <Separator Margin="8,10" />
                   <TextBlock Text="会话" Classes="caption" Margin="10,6,8,4" />
@@ -164,8 +164,22 @@
               </ScrollViewer>
             </glass:GlassPanel>
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}" />
-            <Grid Grid.Column="2" RowDefinitions="*,Auto" Margin="18,14">
-              <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto" Margin="16,10,16,10">
+              <!-- Work context row: branch / project / model / mode / live state -->
+              <Border Grid.Row="0" Classes="card" Padding="12,8" Margin="0,0,0,10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Orientation="Horizontal" Spacing="14">
+                    <TextBlock Text="⑂ main" Classes="caption" VerticalAlignment="Center" />
+                    <TextBlock Text="▤ mimicry-claw" Classes="caption" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Model}" Classes="caption" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding PermissionMode}" Classes="caption" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ConnectionStatus}" Classes="caption" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid>
                   <StackPanel IsVisible="{Binding IsWork}" Spacing="14">
                     <TextBlock Text="Work" Classes="heading" />
@@ -255,7 +269,7 @@
                   </StackPanel>
                 </Grid>
               </ScrollViewer>
-              <glass:GlassPanel Grid.Row="1" Preset="Regular" CornerRadius="18" Padding="10" Margin="0,12,0,0">
+              <glass:GlassPanel Grid.Row="2" Preset="Regular" CornerRadius="18" Padding="10" Margin="0,10,0,0">
                 <StackPanel Spacing="8">
                   <TextBox Name="PromptBox" Text="{Binding Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
                            MinHeight="68" MaxHeight="140" Watermark="输入任务，或使用 / 命令…" KeyDown="PromptKeyDown" />
@@ -334,14 +348,16 @@
       </ScrollViewer>
       <Border Grid.Row="3" Background="{DynamicResource StatusSurfaceBrush}" Padding="12,7">
         <Grid ColumnDefinitions="*,Auto">
-          <StackPanel Spacing="4" Orientation="Horizontal">
-            <TextBlock Name="NoticeText" Text="{Binding Notice}" Classes="caption" TextWrapping="Wrap" />
+          <StackPanel Spacing="10" Orientation="Horizontal">
+            <TextBlock Text="◈ Mimicry Claw" Classes="caption" VerticalAlignment="Center" />
+            <TextBlock Name="NoticeText" Text="{Binding Notice}" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" />
             <TextBlock Text="|" Classes="caption" Foreground="{StaticResource StatusAccent}" />
             <TextBlock Text="{Binding ConnectionStatus}" Classes="caption" TextWrapping="Wrap" />
             <TextBlock Text="|" Classes="caption" Foreground="{StaticResource StatusAccent}" />
             <TextBlock Text="{Binding PendingPermissionCount, StringFormat='{}{0} 项待审批'}" Classes="caption" />
             <TextBlock Text="|" Classes="caption" Foreground="{StaticResource StatusAccent}" />
-            <TextBlock Text="{Binding RuntimeId, StringFormat='{}runtime {0}'}" Classes="caption" />
+            <TextBlock Text="{Binding RuntimeId, StringFormat='{}runtime {0}'}" Classes="caption" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding RunningTaskId, StringFormat='{}任务 {0}'}" Classes="caption" VerticalAlignment="Center" />
           </StackPanel>
           <Button Grid.Column="1" Content="输出面板" Command="{Binding ToggleBottomCommand}" Padding="8,3" Margin="8,0,0,0" />
         </Grid>
