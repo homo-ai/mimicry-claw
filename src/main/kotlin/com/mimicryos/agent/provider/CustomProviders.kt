@@ -96,7 +96,9 @@ class CustomModelProvider(
     override val id = config.id
     override val name = config.name
     override val type = ProviderType.CUSTOM
-    override val authConfig = AuthConfig(AuthType.BEARER_TOKEN, accessToken = config.apiKey.ifBlank { null })
+    // API_KEY so each protocol emits its own auth header: Anthropic -> x-api-key,
+    // Gemini -> x-goog-api-key, OpenAI* -> Authorization: Bearer.
+    override val authConfig = AuthConfig(AuthType.API_KEY, apiKey = config.apiKey.ifBlank { null })
     private val protocolName = CustomProtocols.normalize(config.protocol)
 
     override val supportedProtocols = listOf(protocolType())
