@@ -210,13 +210,13 @@ class RuntimeServer(
 
                 path == "/v1/providers/custom" && method == "POST" -> {
                     val request = json.decodeFromString<CustomProviderRequest>(readBody(exchange))
-                    val result = application.saveCustomProvider(request)
+                    val result = runBlocking { application.saveCustomProvider(request) }
                     respond(exchange, if (result.ok) 200 else 400, result)
                 }
 
                 path == "/v1/providers/custom/test" && method == "POST" -> {
                     val request = json.decodeFromString<CustomProviderRequest>(readBody(exchange))
-                    val result = application.testCustomProvider(request)
+                    val result = runBlocking { application.testCustomProvider(request) }
                     respond(exchange, 200, result)
                 }
 
