@@ -72,4 +72,13 @@ class CustomProviderRegressionTest {
         assertEquals("https://maas-api.cn-huabei-1.xf-yun.com/v2", normalizeBaseUrl("https://maas-api.cn-huabei-1.xf-yun.com/v2/chat/completions"))
         assertEquals("https://api.example.com/v1", normalizeBaseUrl("https://api.example.com/v1/"))
     }
+
+    @Test
+    fun `tool_calls null in text response does not throw`() {
+        val proto = OpenAIChatProtocol("https://maas-api.cn-huabei-1.xf-yun.com/v2")
+        val payload = "{\"model\":\"spark-x2.6\",\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"OK\",\"tool_calls\":null}}]}"
+        val events = proto.parseResponse(APIResponse(200, emptyMap(), payload))
+        val msg = events.filterIsInstance<APIEvent.MessageStart>().firstOrNull()?.message
+        assertEquals("OK", msg?.content?.filterIsInstance<APIContentBlock.Text>()?.joinToString("") { it.text })
+    }
 }

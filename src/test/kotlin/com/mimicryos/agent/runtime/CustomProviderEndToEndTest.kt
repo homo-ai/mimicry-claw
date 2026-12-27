@@ -30,7 +30,7 @@ class CustomProviderEndToEndTest {
             config,
             requestExecutor = { req, provider ->
                 // Echo which provider the engine actually used so we prove custom provider is selected
-                val modelName = req.body.substringAfter("\"model\":\"").substringBefore("\"")
+                val modelName = kotlinx.serialization.json.Json.parseToJsonElement(req.body).jsonObject["model"]?.let { (it as kotlinx.serialization.json.JsonPrimitive).content } ?: ""
                 APIResponse(200, emptyMap(), """{"role":"assistant","content":[{"type":"text","text":"USED_PROVIDER=$modelName"}],"stop_reason":"end_turn"}""")
             },
         )

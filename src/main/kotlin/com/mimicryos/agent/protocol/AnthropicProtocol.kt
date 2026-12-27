@@ -2,6 +2,10 @@ package com.mimicryos.agent.protocol
 
 import com.mimicryos.agent.provider.*
 import com.mimicryos.agent.core.*
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.*
 
 private fun anyToJsonElement(value: Any): JsonElement = when (value) {
@@ -225,35 +229,43 @@ class OpenAIChatProtocol(private val baseUrl: String = "https://api.openai.com/v
         if (response.statusCode != 200) {
             val detail = runCatching {
                 val o = json.parseToJsonElement(response.body).jsonObject
-                o["error"]?.jsonObject?.get("message")?.jsonPrimitive?.content
-                    ?: o["message"]?.jsonPrimitive?.content
+                (o["error"]?.let { it as? JsonObject }?.get("message")?.let { it as? JsonPrimitive }?.contentOrNull)
+                    ?: (o["message"]?.let { it as? JsonPrimitive }?.contentOrNull)
                     ?: response.body.take(300)
             }.getOrDefault(response.body.take(300))
             return listOf(APIEvent.Error(APIError("http_error", "HTTP ${response.statusCode}: $detail", response.statusCode, response.statusCode in 429..599)))
         }
         return try {
-            val obj = json.parseToJsonElement(response.body).jsonObject
+            val obj = json.parseToJsonElement(response.body) as? JsonObject ?: return listOf(APIEvent.Error(APIError("parse_error", "Response root is not an object", 0, false)))
             val events = mutableListOf<APIEvent>()
-            val choices = obj["choices"]?.jsonArray ?: return emptyList()
-            val choice = choices.firstOrNull()?.jsonObject ?: return emptyList()
-            val message = choice["message"]?.jsonObject
-            val finishReason = choice["finish_reason"]?.jsonPrimitive?.content
+            val choices = (obj["choices"] as? JsonArray) ?: return listOf(APIEvent.Error(APIError("parse_error", "Missing choices in response: " + response.body.take(200), 0, false)))
+            val choice = choices.firstOrNull() as? JsonObject ?: return listOf(APIEvent.Error(APIError("parse_error", "Empty choices", 0, false)))
+            val message = choice["message"] as? JsonObject
+            val finishReason = (choice["finish_reason"] as? JsonPrimitive)?.contentOrNull
 
-            val content = message?.get("content")?.jsonPrimitive?.content ?: ""
+            val content = (message?.get("content") as? JsonPrimitive)?.contentOrNull.orEmpty()
             val toolCalls: MutableList<QueryEngine.ToolCall> = mutableListOf()
-            message?.get("tool_calls")?.jsonArray?.forEach { tc ->
-                val tcObj = tc.jsonObject
-                val fn = tcObj["function"]?.jsonObject
-                toolCalls.add(QueryEngine.ToolCall(
-                    id = tcObj["id"]?.jsonPrimitive?.content ?: "",
-                    name = fn?.get("name")?.jsonPrimitive?.content ?: "",
-                    input = fn?.get("arguments")?.jsonPrimitive?.content?.let { argsStr -> try { json.parseToJsonElement(argsStr).jsonObject?.mapValues { if (it.value is JsonPrimitive) it.value.jsonPrimitive.content else it.value.toString() } ?: emptyMap() } catch (e: Exception) { emptyMap() } } ?: emptyMap()
-                ))
+            // Many OpenAI-compatible providers (e.g. Spark MaaS) send "tool_calls": null.
+            // In kotlinx.serialization JsonNull is non-null, so .jsonArray would throw.
+            val toolArray = message?.get("tool_calls") as? JsonArray
+            toolArray?.forEach { tcEl ->
+                val tcObj = tcEl as? JsonObject ?: return@forEach
+                val fn = tcObj["function"] as? JsonObject
+                val argsStr = (fn?.get("arguments") as? JsonPrimitive)?.contentOrNull ?: "{}"
+                toolCalls.add(
+                    QueryEngine.ToolCall(
+                        id = (tcObj["id"] as? JsonPrimitive)?.contentOrNull ?: "",
+                        name = (fn?.get("name") as? JsonPrimitive)?.contentOrNull ?: "",
+                        input = try {
+                            (json.parseToJsonElement(argsStr) as? JsonObject)?.mapValues { if (it.value is JsonPrimitive && it.value !is JsonNull) it.value.jsonPrimitive.content else it.value.toString() } ?: emptyMap()
+                        } catch (e: Exception) { emptyMap() }
+                    )
+                )
             }
 
-            val usage = obj["usage"]?.jsonObject
-            val inputTokens = usage?.get("prompt_tokens")?.jsonPrimitive?.content?.toLongOrNull() ?: 0L
-            val outputTokens = usage?.get("completion_tokens")?.jsonPrimitive?.content?.toLongOrNull() ?: 0L
+            val usage = obj["usage"] as? JsonObject
+            val inputTokens = (usage?.get("prompt_tokens") as? JsonPrimitive)?.longOrNull ?: 0L
+            val outputTokens = (usage?.get("completion_tokens") as? JsonPrimitive)?.longOrNull ?: 0L
 
             val contentBlocks = mutableListOf<APIContentBlock>()
             if (content.isNotEmpty()) contentBlocks.add(APIContentBlock.Text(content))
@@ -262,11 +274,11 @@ class OpenAIChatProtocol(private val baseUrl: String = "https://api.openai.com/v
             }
 
             val apiMessage = APIMessage(
-                role = "assistant",
+                role = (message?.get("role") as? JsonPrimitive)?.contentOrNull ?: "assistant",
                 content = contentBlocks,
                 usage = APIUsage(inputTokens, outputTokens, 0L, 0L),
                 stopReason = finishReason,
-                model = obj["model"]?.jsonPrimitive?.content
+                model = (obj["model"] as? JsonPrimitive)?.contentOrNull,
             )
 
             events.add(APIEvent.MessageStart(apiMessage))
@@ -292,14 +304,14 @@ class OpenAIChatProtocol(private val baseUrl: String = "https://api.openai.com/v
                 continue
             }
             try {
-                val obj = json.parseToJsonElement(data).jsonObject
-                val choices = obj["choices"]?.jsonArray ?: continue
-                val choice = choices.firstOrNull()?.jsonObject ?: continue
-                val delta = choice["delta"]?.jsonObject
-                val finishReason = choice["finish_reason"]?.jsonPrimitive?.content
-                val content = delta?.get("content")?.jsonPrimitive?.content
+                val obj = json.parseToJsonElement(data) as? JsonObject ?: continue
+                val choices = obj["choices"] as? JsonArray ?: continue
+                val choice = choices.firstOrNull() as? JsonObject ?: continue
+                val delta = choice["delta"] as? JsonObject
+                val finishReason = (choice["finish_reason"] as? JsonPrimitive)?.contentOrNull
+                val content = (delta?.get("content") as? JsonPrimitive)?.contentOrNull
                 val toolCalls: MutableList<QueryEngine.ToolCall> = mutableListOf()
-                delta?.get("tool_calls")?.jsonArray?.forEach { tc ->
+                (delta?.get("tool_calls") as? JsonArray)?.forEach { tc ->
                     val tcObj = tc.jsonObject
                     val fn = tcObj["function"]?.jsonObject
                     val argsStr = fn?.get("arguments")?.jsonPrimitive?.content ?: "{}"
