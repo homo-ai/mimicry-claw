@@ -92,7 +92,6 @@
             </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <Ellipse Width="7" Height="7" Fill="{Binding IsConnected, Converter={x:Static BoolConverters.Or}}" VerticalAlignment="Center" IsVisible="False" />
               <TextBlock Text="{Binding ConnectionStatus}" Classes="caption" VerticalAlignment="Center" />
               <Button Content="重连" Padding="8,2" FontSize="12" Command="{Binding ReconnectCommand}" />
               <Button Content="主题" Padding="8,2" FontSize="12" Command="{Binding ThemeToggleCommand}" />
