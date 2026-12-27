@@ -350,7 +350,7 @@ class MimicryApplicationService(
             baseUrl = normalizeBaseUrl(request.baseUrl),
             apiKey = request.apiKey.ifBlank { existing?.apiKey ?: "" },
             models = (request.models.filter { it.isNotBlank() }.ifEmpty {
-                fetchRemoteModelIds(request.baseUrl, request.apiKey.ifBlank { existing?.apiKey ?: "" })
+                fetchRemoteModelIds(request.baseUrl, request.apiKey.ifBlank { existing?.apiKey ?: "" }, request.protocol)
             }),
 
             protocol = request.protocol,
