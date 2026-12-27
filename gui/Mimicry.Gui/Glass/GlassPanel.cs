@@ -100,17 +100,8 @@ public class GlassPanel : Decorator
             return;
         }
 
-        // Paint a faint tint first. If the optics pass cannot run (no Skia lease,
-        // shader compile failure), the panel still reads as a surface instead of
-        // vanishing and leaving unreadable text on the page background.
-        if (Tint.A > 0)
-        {
-            context.DrawGeometry(new SolidColorBrush(Tint), null, fallbackGeometry);
-        }
-        else
-        {
-            context.DrawGeometry(new SolidColorBrush(Color.FromArgb(10, 255, 255, 255)), null, fallbackGeometry);
-        }
+        // No pre-fill here: anything painted before the custom draw would end up in
+        // the backdrop the shader samples. Tint is applied by the shader itself.
 
         LiquidGlassRenderParams parameters = LiquidGlassRenderParams.ForPreset(Preset) with
         {

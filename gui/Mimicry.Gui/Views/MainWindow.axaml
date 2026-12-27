@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:glass="using:Mimicry.Gui.Glass"
         xmlns:vm="using:Mimicry.Gui.ViewModels"
         x:Class="Mimicry.Gui.Views.MainWindow" x:CompileBindings="False"
         Title="Mimicry" Width="1280" Height="850" MinWidth="640" MinHeight="480"
@@ -46,8 +47,8 @@
   </Window.DataTemplates>
   <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
     <Grid RowDefinitions="46,Auto,*,Auto">
-      <Border Grid.Row="0" Background="{DynamicResource NavSurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
-              PointerPressed="TitleBarPointerPressed">
+      <glass:GlassPanel Grid.Row="0" Name="TopBarGlass" Preset="Subtle" CornerRadius="0"
+                       PointerPressed="TitleBarPointerPressed">
         <Grid ColumnDefinitions="100,Auto,*,Auto" Margin="16,0">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Button Name="CloseButton" Classes="traffic" Background="#FF6058" ToolTip.Tip="Close GUI (runtime stays running)" AutomationProperties.Name="Close GUI" Click="CloseClicked" />
@@ -80,41 +81,43 @@
                     Command="{Binding ThemeToggleCommand}" Padding="8,2" />
           </StackPanel>
         </Grid>
-      </Border>
-      <Border Grid.Row="1" Background="{DynamicResource CanvasBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+      </glass:GlassPanel>
+      <Border Grid.Row="1" Background="Transparent" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Spacing="2">
             <TextBlock Text="{Binding CurrentPage}" FontWeight="SemiBold" />
             <TextBlock Text="{Binding ProjectDir}" Classes="caption" TextTrimming="CharacterEllipsis" />
           </StackPanel>
           <WrapPanel Grid.Column="1" Orientation="Horizontal">
-            <Button Content="New session" Command="{Binding NewSessionCommand}" Margin="0,0,6,0" />
-            <Button Content="Interrupt task" Command="{Binding InterruptCommand}" Margin="0,0,6,0" />
-            <Button Content="Reconnect" Command="{Binding ReconnectCommand}" />
+            <Button Content="新建会话" Command="{Binding NewSessionCommand}" Margin="0,0,6,0" />
+            <Button Content="中断任务" Command="{Binding InterruptCommand}" Margin="0,0,6,0" />
+            <Button Content="重新连接" Command="{Binding ReconnectCommand}" />
           </WrapPanel>
         </Grid>
       </Border>
       <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
         <Grid Name="BodyGrid" MinWidth="740" RowDefinitions="*,5,220">
           <Grid Grid.Row="0" ColumnDefinitions="180,5,*,5,250">
-            <Border Grid.Column="0" Background="{DynamicResource NavSurfaceBrush}" Padding="8">
+            <glass:GlassPanel Grid.Column="0" Name="NavGlass" Preset="Subtle" CornerRadius="16" Margin="8,6,4,6" Padding="8">
               <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="4">
                   <TextBlock Text="Mimicry" FontWeight="SemiBold" Margin="8,12,8,10" />
-                  <ToggleButton Classes="nav" Content="Work" IsChecked="{Binding IsWork, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="工作台" IsChecked="{Binding IsWork, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Work" />
-                  <ToggleButton Classes="nav" Content="Projects" IsChecked="{Binding IsProjects, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="项目" IsChecked="{Binding IsProjects, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Projects" />
-                  <ToggleButton Classes="nav" Content="Activity" IsChecked="{Binding IsActivity, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="活动" IsChecked="{Binding IsActivity, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Activity" />
-                  <ToggleButton Classes="nav" Content="Automations" IsChecked="{Binding IsAutomations, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="自动化" IsChecked="{Binding IsAutomations, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Automations" />
-                  <ToggleButton Classes="nav" Content="Library" IsChecked="{Binding IsLibrary, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="资料库" IsChecked="{Binding IsLibrary, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Library" />
-                  <ToggleButton Classes="nav" Content="Settings" IsChecked="{Binding IsSettings, Mode=OneWay}"
+                  <ToggleButton Classes="nav" Content="集成" IsChecked="{Binding IsIntegrations, Mode=OneWay}"
+                                  Command="{Binding NavigateCommand}" CommandParameter="Integrations" />
+                  <ToggleButton Classes="nav" Content="设置" IsChecked="{Binding IsSettings, Mode=OneWay}"
                                   Command="{Binding NavigateCommand}" CommandParameter="Settings" />
                   <Separator Margin="8,10" />
-                  <TextBlock Text="SESSIONS" Classes="caption" Margin="10,6,8,4" />
+                  <TextBlock Text="会话" Classes="caption" Margin="10,6,8,4" />
                   <ListBox Name="SessionsList" ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession, Mode=TwoWay}"
                            Background="Transparent" BorderThickness="0" MinHeight="70" MaxHeight="260">
                     <ListBox.ItemTemplate>
@@ -126,11 +129,11 @@
                       </DataTemplate>
                     </ListBox.ItemTemplate>
                   </ListBox>
-                  <Button Content="Resume selected" Command="{Binding ResumeSessionCommand}" Margin="6" />
-                  <TextBlock Text="Select a session and resume to load its history." TextWrapping="Wrap" Classes="caption" Margin="8" />
+                  <Button Content="恢复所选" Command="{Binding ResumeSessionCommand}" Margin="6" />
+                  <TextBlock Text="选择会话后点击恢复，即可载入历史。" TextWrapping="Wrap" Classes="caption" Margin="8" />
                 </StackPanel>
               </ScrollViewer>
-            </Border>
+            </glass:GlassPanel>
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}" />
             <Grid Grid.Column="2" RowDefinitions="*,Auto" Margin="18,14">
               <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -150,6 +153,10 @@
                   <StackPanel IsVisible="{Binding IsAutomations}" Spacing="14">
                     <TextBlock Text="Automations" Classes="heading" />
                     <TextBlock Text="Automation editor is not integrated." Classes="caption" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel IsVisible="{Binding IsIntegrations}" Spacing="14">
+                    <TextBlock Text="集成" Classes="heading" />
+                    <TextBlock Text="MCP 服务器、Hooks、外部连接尚未接入运行时。" Classes="caption" TextWrapping="Wrap" />
                   </StackPanel>
                   <StackPanel IsVisible="{Binding IsLibrary}" Spacing="14">
                     <TextBlock Text="Library" Classes="heading" />
@@ -219,19 +226,19 @@
                   </StackPanel>
                 </Grid>
               </ScrollViewer>
-              <Border Grid.Row="1" Classes="card" Padding="10" Margin="0,12,0,0">
+              <glass:GlassPanel Grid.Row="1" Preset="Regular" CornerRadius="18" Padding="10" Margin="0,12,0,0">
                 <StackPanel Spacing="8">
                   <TextBox Name="PromptBox" Text="{Binding Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
-                           MinHeight="68" MaxHeight="140" Watermark="Message the runtime…" KeyDown="PromptKeyDown" />
+                           MinHeight="68" MaxHeight="140" Watermark="输入任务，或使用 / 命令…" KeyDown="PromptKeyDown" />
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Enter sends · Shift+Enter newline · Esc releases focus" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" />
-                    <Button Name="SendButton" Grid.Column="1" Content="Send" Command="{Binding SendCommand}" IsEnabled="{Binding IsConnected}" />
+                    <Button Name="SendButton" Grid.Column="1" Content="发送" Command="{Binding SendCommand}" IsEnabled="{Binding IsConnected}" />
                   </Grid>
                 </StackPanel>
-              </Border>
+              </glass:GlassPanel>
             </Grid>
             <GridSplitter Grid.Column="3" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}" />
-            <Border Grid.Column="4" Background="{DynamicResource CanvasBackgroundBrush}" Padding="14">
+            <glass:GlassPanel Grid.Column="4" Name="InspectorGlass" Preset="Subtle" CornerRadius="16" Margin="4,6,8,6" Padding="14">
               <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="12">
                   <TextBlock Text="Inspector" FontWeight="SemiBold" FontSize="16" />
@@ -267,7 +274,7 @@
                   </Expander>
                 </StackPanel>
               </ScrollViewer>
-            </Border>
+            </glass:GlassPanel>
           </Grid>
           <GridSplitter Name="BottomSplitter" Grid.Row="1" ResizeDirection="Rows" Background="{DynamicResource BorderBrush}" IsVisible="{Binding BottomVisible}" />
           <Border Name="BottomPanel" Grid.Row="2" Background="{DynamicResource ElevatedSurfaceBrush}" IsVisible="{Binding BottomVisible}">
@@ -303,11 +310,11 @@
             <TextBlock Text="|" Classes="caption" Foreground="{StaticResource StatusAccent}" />
             <TextBlock Text="{Binding ConnectionStatus}" Classes="caption" TextWrapping="Wrap" />
             <TextBlock Text="|" Classes="caption" Foreground="{StaticResource StatusAccent}" />
-            <TextBlock Text="{Binding PendingPermissionCount, StringFormat='{}{0} pending approvals'}" Classes="caption" />
+            <TextBlock Text="{Binding PendingPermissionCount, StringFormat='{}{0} 项待审批'}" Classes="caption" />
             <TextBlock Text="|" Classes="caption" Foreground="{StaticResource StatusAccent}" />
             <TextBlock Text="{Binding RuntimeId, StringFormat='{}runtime {0}'}" Classes="caption" />
           </StackPanel>
-          <Button Grid.Column="1" Content="Output panel" Command="{Binding ToggleBottomCommand}" Padding="8,3" Margin="8,0,0,0" />
+          <Button Grid.Column="1" Content="输出面板" Command="{Binding ToggleBottomCommand}" Padding="8,3" Margin="8,0,0,0" />
         </Grid>
       </Border>
     </Grid>

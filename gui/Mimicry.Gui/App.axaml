@@ -1,6 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="Mimicry.Gui.App" RequestedThemeVariant="Light">
+             x:Class="Mimicry.Gui.App" RequestedThemeVariant="Dark">
   <Application.Resources>
     <!-- Semantic design tokens. Light and Dark are tuned independently;
          they are never a simple inversion of each other. -->
@@ -28,25 +28,25 @@
           <Color x:Key="NavSelectedText">#1F2A3C</Color>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-          <Color x:Key="CanvasBackground">#0E1420</Color>
-          <Color x:Key="NavSurface">#16202E</Color>
-          <Color x:Key="ElevatedSurface">#1C2736</Color>
-          <Color x:Key="StatusSurface">#141E2B</Color>
-          <Color x:Key="PrimaryText">#E6EDF5</Color>
-          <Color x:Key="SecondaryText">#A9B7C9</Color>
-          <Color x:Key="MutedText">#7E8EA3</Color>
-          <Color x:Key="Border">#2A3748</Color>
-          <Color x:Key="Separator">#232E3E</Color>
-          <Color x:Key="Accent">#4D8BFF</Color>
-          <Color x:Key="AccentForeground">#0E1420</Color>
-          <Color x:Key="Focus">#4D8BFF</Color>
-          <Color x:Key="Success">#3DDC84</Color>
-          <Color x:Key="Warning">#FFC107</Color>
-          <Color x:Key="Danger">#FF6B6B</Color>
-          <Color x:Key="Info">#48C9D8</Color>
-          <Color x:Key="StatusAccent">#4D8BFF</Color>
-          <Color x:Key="NavSelectedFill">#2A3A55</Color>
-          <Color x:Key="NavSelectedText">#E6EDF5</Color>
+          <Color x:Key="CanvasBackground">#101116</Color>
+          <Color x:Key="NavSurface">#15161D</Color>
+          <Color x:Key="ElevatedSurface">#1D1F29</Color>
+          <Color x:Key="StatusSurface">#12131A</Color>
+          <Color x:Key="PrimaryText">#F0EEF6</Color>
+          <Color x:Key="SecondaryText">#AAA7B6</Color>
+          <Color x:Key="MutedText">#777583</Color>
+          <Color x:Key="Border">#30313D</Color>
+          <Color x:Key="Separator">#252632</Color>
+          <Color x:Key="Accent">#A78BFA</Color>
+          <Color x:Key="AccentForeground">#101116</Color>
+          <Color x:Key="Focus">#B9A3FF</Color>
+          <Color x:Key="Success">#65C995</Color>
+          <Color x:Key="Warning">#E8B96B</Color>
+          <Color x:Key="Danger">#E47C87</Color>
+          <Color x:Key="Info">#78A9EF</Color>
+          <Color x:Key="StatusAccent">#A78BFA</Color>
+          <Color x:Key="NavSelectedFill">#302644</Color>
+          <Color x:Key="NavSelectedText">#F0EEF6</Color>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
 

@@ -116,6 +116,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(IsActivity));
             OnPropertyChanged(nameof(IsAutomations));
             OnPropertyChanged(nameof(IsLibrary));
+            OnPropertyChanged(nameof(IsIntegrations));
             OnPropertyChanged(nameof(IsSettings));
         }
     }
@@ -131,6 +132,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsProjects => CurrentPage == "Projects";
     public bool IsActivity => CurrentPage == "Activity";
     public bool IsAutomations => CurrentPage == "Automations";
+    public bool IsIntegrations => CurrentPage == "Integrations";
     public bool IsLibrary => CurrentPage == "Library";
     public bool IsSettings => CurrentPage == "Settings";
     public bool BottomVisible { get => _bottomVisible; set => SetProperty(ref _bottomVisible, value); }
