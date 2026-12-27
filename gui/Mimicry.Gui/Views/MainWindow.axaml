@@ -256,7 +256,10 @@
                       <TextBlock Text="添加 OpenAI 兼容接口" FontWeight="SemiBold" />
                       <TextBlock Text="例如讯飞星火 MaaS、DeepSeek 或其他兼容服务。保存后会立即出现在运行时模型列表中。" Classes="caption" TextWrapping="Wrap" />
                       <TextBox Text="{Binding NewProviderName, Mode=TwoWay}" Watermark="显示名称（如 星火 MaaS）" />
-                      <TextBox Text="{Binding NewProviderBaseUrl, Mode=TwoWay}" Watermark="Base URL（可直接粘贴完整 /chat/completions 地址）" />
+                      <ComboBox ItemsSource="{Binding ProtocolOptions}" SelectedItem="{Binding NewProviderProtocol, Mode=TwoWay}" HorizontalAlignment="Left" MinWidth="200">
+                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" /></DataTemplate></ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <TextBox Text="{Binding NewProviderBaseUrl, Mode=TwoWay}" Watermark="Base URL（可粘贴完整 /chat/completions、/responses、/v1/messages 地址）" />
                       <TextBox Text="{Binding NewProviderApiKey, Mode=TwoWay}" PasswordChar="•" Watermark="API Key" />
                       <TextBox Text="{Binding NewProviderModels, Mode=TwoWay}" Watermark="模型名（留空则自动从接口发现），如 spark-x2.6" />
                       <WrapPanel Orientation="Horizontal">
