@@ -46,14 +46,14 @@ public class RenderScreenshotTests
         // ambient canvas + fallback tint still render, letting us judge layout.
         var bitmap = new RenderTargetBitmap(new PixelSize(1440, 900), new Vector(96, 96));
         bitmap.Render(window);
-        bitmap.Save(Path.Combine(outDir, "main-work.png"), PngBitmapEncoderOptions.Default);
+        using (var fs = File.Create(Path.Combine(outDir, "main-work.png"))) bitmap.Save(fs);
 
         // Also capture Settings (custom provider form)
         vm.NavigateCommand.Execute("Settings");
         Dispatcher.UIThread.RunJobs();
         var bitmap2 = new RenderTargetBitmap(new PixelSize(1440, 900), new Vector(96, 96));
         bitmap2.Render(window);
-        bitmap2.Save(Path.Combine(outDir, "settings.png"), PngBitmapEncoderOptions.Default);
+        using (var fs = File.Create(Path.Combine(outDir, "settings.png"))) bitmap2.Save(fs);
 
         window.Close();
         vm.Dispose();
