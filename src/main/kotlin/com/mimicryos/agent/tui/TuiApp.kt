@@ -915,10 +915,9 @@ class TuiApp(
             lines += "    ${it.target}"
         }
         lines += ""
-        lines += "工具"
-        snapshot?.tools?.take(8)?.forEach { tool ->
-            lines += "  ${if (tool.implemented) "[ok]" else "[--]"} ${tool.name}"
-        } ?: run { lines += "  暂无快照" }
+        lines += ""
+        lines += "快捷键"
+        lines += "  Ctrl+O 详情  /help"
         return lines.map { fit(it, width) }
     }
 
@@ -1006,10 +1005,10 @@ class TuiApp(
         """.trimIndent()
 
         private val FULL_HELP = """
-            Commands: /help /status /sessions /resume /tools /providers
+            命令: /help /status /sessions /resume /tools /providers
             /permissions /approve /deny /interrupt /clear /model /provider /quit
-            Keys: Enter send, Ctrl+C interrupt/quit, Ctrl+L clear,
-            Up/Down scroll, PgUp/PgDn page, y/n resolve permission.
+            按键: Enter 发送, Ctrl+C 中断/退出, Ctrl+L 清屏, Ctrl+O 详情,
+            PgUp/PgDn 翻页, y/n 处理审批.
         """.trimIndent()
     }
 }
