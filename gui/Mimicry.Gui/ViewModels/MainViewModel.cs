@@ -142,8 +142,30 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private string _connectionStatus = "Disconnected · runtime not discovered";
+    private string _connectionStatus = "未连接运行时";
     public string ConnectionStatus { get => _connectionStatus; private set => SetProperty(ref _connectionStatus, value); }
+    public string WorkTitleText => CurrentPage switch
+    {
+        "Work" => "工作台",
+        "Projects" => "项目",
+        "Activity" => "活动",
+        "Automations" => "自动化",
+        "Library" => "资料库",
+        "Integrations" => "集成",
+        "Settings" => "设置",
+        "Tool Activity" => "工具活动",
+        _ => "工作台",
+    };
+    public string ModelText => string.IsNullOrWhiteSpace(Model) || Model == "Unknown" ? "未选择模型" : Model;
+    public string PermissionModeText => PermissionMode switch
+    {
+        "default" => "默认模式",
+        "plan" => "计划模式",
+        "accept_edits" or "accept-edits" => "自动接受编辑",
+        "bypass" => "自动批准",
+        "auto" => "自动模式",
+        _ => "未连接",
+    };
     private bool _isConnected;
     public bool IsConnected { get => _isConnected; private set => SetProperty(ref _isConnected, value); }
     private string _notice = "Start or discover a runtime with the Mimicry CLI, then reconnect.";
@@ -153,7 +175,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string _providerId = "";
     public string ProviderId { get => _providerId; private set => SetProperty(ref _providerId, value); }
     private string _model = "";
-    public string Model { get => _model; private set => SetProperty(ref _model, value); }
+    public string Model { get => _model; private set { if (SetProperty(ref _model, value)) OnPropertyChanged(nameof(ModelText)); } }
     private string _modelInput = "";
     public string ModelInput { get => _modelInput; set => SetProperty(ref _modelInput, value); }
     private ProviderInfo? _selectedProvider;
@@ -161,7 +183,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string _apiKeyStatus = "Provider configuration is unavailable while disconnected.";
     public string ApiKeyStatus { get => _apiKeyStatus; private set => SetProperty(ref _apiKeyStatus, value); }
     private string _permissionMode = "Unknown";
-    public string PermissionMode { get => _permissionMode; private set => SetProperty(ref _permissionMode, value); }
+    public string PermissionMode { get => _permissionMode; private set { if (SetProperty(ref _permissionMode, value)) OnPropertyChanged(nameof(PermissionModeText)); } }
     private string? _runningTaskId;
     public string? RunningTaskId { get => _runningTaskId; private set => SetProperty(ref _runningTaskId, value); }
     private string? _activeSessionId;
@@ -188,6 +210,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(IsIntegrations));
             OnPropertyChanged(nameof(IsSettings));
             OnPropertyChanged(nameof(WorkStatusBadge));
+            OnPropertyChanged(nameof(WorkTitleText));
         }
     }
     public bool IsOverview => CurrentPage == "Overview";
@@ -283,8 +306,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         await OnUiAsync(() =>
         {
             IsConnected = true;
-            ConnectionStatus = "Connected · local runtime";
-            Notice = "GUI exit leaves the runtime running. Runtime shutdown requires separate confirmation.";
+            ConnectionStatus = "已连接本地运行时";
+            Notice = "关闭窗口不会停止运行时；停止运行时需要单独确认。";
         }, ct);
         await RefreshCustomProvidersAsync(client, ct);
     }
@@ -362,6 +385,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasRunningTask));
         OnPropertyChanged(nameof(ToolsCountText));
         OnPropertyChanged(nameof(SessionFooterText));
+        OnPropertyChanged(nameof(ModelText));
+        OnPropertyChanged(nameof(PermissionModeText));
         Replace(Sessions, snapshot.Sessions);
         Replace(Tasks, snapshot.Tasks);
         Replace(Agents, snapshot.Agents);
