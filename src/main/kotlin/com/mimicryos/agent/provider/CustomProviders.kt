@@ -2,6 +2,9 @@ package com.mimicryos.agent.provider
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
 /**
@@ -88,10 +91,38 @@ fun customProviderToModelProvider(config: CustomProviderConfig): ModelProvider {
  * HTTP request against the configured endpoint and reports what actually happened;
  * it never reports success just because the form looks valid.
  */
-suspend fun testCustomProvider(config: CustomProviderConfig): Pair<Boolean, String> {
-    if (config.baseUrl.isBlank()) return false to "Base URL 不能为空"
+/** Normalizes a pasted endpoint URL to its OpenAI-compatible base URL (without /chat/completions). */
+fun normalizeBaseUrl(raw: String): String {
+    val trimmed = raw.trim().trimEnd('/')
+    return if (trimmed.endsWith("/chat/completions")) trimmed.removeSuffix("/chat/completions") else trimmed
+}
+
+suspend fun fetchRemoteModelIds(baseUrl: String, apiKey: String): List<String> {
+    val root = normalizeBaseUrl(baseUrl)
+    if (root.isBlank()) return emptyList()
     return try {
-        val url = java.net.URI(config.baseUrl.trimEnd('/') + "/models")
+        val connection = java.net.URI("$root/models").toURL().openConnection() as java.net.HttpURLConnection
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 8000
+        connection.readTimeout = 8000
+        if (apiKey.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $apiKey")
+        val code = connection.responseCode
+        val text = (if (code in 200..299) connection.inputStream else connection.errorStream)
+            ?.bufferedReader()?.use { it.readText() }.orEmpty()
+        connection.disconnect()
+        if (code !in 200..299) return emptyList()
+        val obj = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.parseToJsonElement(text).jsonObject
+        obj["data"]?.jsonArray?.mapNotNull { (it as? kotlinx.serialization.json.JsonObject)?.get("id")?.jsonPrimitive?.content } ?: emptyList()
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
+suspend fun testCustomProvider(config: CustomProviderConfig): Pair<Boolean, String> {
+    val root = normalizeBaseUrl(config.baseUrl)
+    if (root.isBlank()) return false to "Base URL 不能为空"
+    return try {
+        val url = java.net.URI("$root/models")
         val connection = url.toURL().openConnection() as java.net.HttpURLConnection
         connection.requestMethod = "GET"
         connection.connectTimeout = 8000

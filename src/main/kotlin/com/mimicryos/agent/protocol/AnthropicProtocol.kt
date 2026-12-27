@@ -142,7 +142,12 @@ class OpenAIChatProtocol(private val baseUrl: String = "https://api.openai.com/v
     override val type: ProtocolType = ProtocolType.OPENAI_CHAT_COMPLETIONS
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; prettyPrint = false }
 
-    override fun getEndpoint(provider: ModelProvider, model: String): String = "$baseUrl/chat/completions"
+    override fun getEndpoint(provider: ModelProvider, model: String): String {
+        val trimmed = baseUrl.trimEnd('/')
+        // Users often paste the full .../chat/completions URL into the Base URL field;
+        // don't append the path a second time.
+        return if (trimmed.endsWith("/chat/completions")) trimmed else "$trimmed/chat/completions"
+    }
 
     override fun getHeaders(provider: ModelProvider, config: ProtocolConfig): Map<String, String> {
         val h = mutableMapOf("Content-Type" to "application/json")
@@ -186,8 +191,14 @@ class OpenAIChatProtocol(private val baseUrl: String = "https://api.openai.com/v
         val toolResultBlocks = msg.content.filterIsInstance<APIContentBlock.ToolResult>()
         put("role", if (toolResultBlocks.isNotEmpty()) "tool" else msg.role)
 
-        if (contentBlocks.isNotEmpty()) {
-            put("content", buildJsonArray { contentBlocks.forEach { add(it.text) } })
+        // OpenAI Chat Completions requires a plain string for text content. Sending an
+        // array of strings is rejected with HTTP 400 by OpenAI-compatible gateways
+        // (DeepSeek, Spark/Xinghuo, Moonshot, custom proxies).
+        val textContent = contentBlocks.joinToString("\n") { it.text }
+        if (textContent.isNotEmpty()) {
+            put("content", textContent)
+        } else if (toolUseBlocks.isEmpty()) {
+            put("content", "")
         }
         if (toolUseBlocks.isNotEmpty()) {
             put("tool_calls", buildJsonArray {
@@ -205,22 +216,20 @@ class OpenAIChatProtocol(private val baseUrl: String = "https://api.openai.com/v
         }
         if (toolResultBlocks.isNotEmpty()) {
             put("tool_call_id", toolResultBlocks.first().toolUseId)
-            put("content", buildJsonArray {
-                toolResultBlocks.forEach { block ->
-                    block.content.forEach { rc ->
-                        when (rc) {
-                            is APIResultContent.Text -> add(rc.text)
-                            else -> add("")
-                        }
-                    }
-                }
-            })
+            val joined = toolResultBlocks.flatMap { b -> b.content.mapNotNull { (it as? APIResultContent.Text)?.text } }.joinToString("\n")
+            put("content", joined)
         }
     }
 
     override fun parseResponse(response: APIResponse): List<APIEvent> {
         if (response.statusCode != 200) {
-            return listOf(APIEvent.Error(APIError("http_error", "HTTP ${response.statusCode}", response.statusCode, false)))
+            val detail = runCatching {
+                val o = json.parseToJsonElement(response.body).jsonObject
+                o["error"]?.jsonObject?.get("message")?.jsonPrimitive?.content
+                    ?: o["message"]?.jsonPrimitive?.content
+                    ?: response.body.take(300)
+            }.getOrDefault(response.body.take(300))
+            return listOf(APIEvent.Error(APIError("http_error", "HTTP ${response.statusCode}: $detail", response.statusCode, response.statusCode in 429..599)))
         }
         return try {
             val obj = json.parseToJsonElement(response.body).jsonObject

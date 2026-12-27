@@ -14,6 +14,8 @@ import com.mimicryos.agent.provider.ProviderCatalog
 import com.mimicryos.agent.provider.CustomProviderConfig
 import com.mimicryos.agent.provider.CustomProviderStore
 import com.mimicryos.agent.provider.customProviderToModelProvider
+import com.mimicryos.agent.provider.normalizeBaseUrl
+import com.mimicryos.agent.provider.fetchRemoteModelIds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -309,7 +311,13 @@ class MimicryApplicationService(
         val normalized = ProviderCatalog.normalize(providerId)
         val provider = components.registry.getProvider(normalized) ?: return false
         currentProviderId = normalized
-        currentModel = ProviderCatalog.defaultModel(normalized).ifBlank { currentModel }
+        val fallbackModel = ProviderCatalog.defaultModel(normalized)
+        currentModel = when {
+            fallbackModel.isNotBlank() -> fallbackModel
+            customProviderStore.load().firstOrNull { it.id == normalized }?.models?.firstOrNull() != null ->
+                customProviderStore.load().first { it.id == normalized }.models.first()
+            else -> currentModel
+        }
         eventBus.emit(AgentEvent.LogEvent("info", "Provider changed to ${provider.name}", null))
         return true
     }
@@ -327,8 +335,10 @@ class MimicryApplicationService(
         }
 
     override suspend fun saveCustomProvider(request: CustomProviderRequest): OkResult {
+        val slug = request.name.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
         val id = request.id.ifBlank {
-            "custom-" + request.name.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+            if (slug.isNotBlank()) "custom-$slug"
+            else "custom-" + Integer.toHexString(request.name.trim().hashCode()).replace("-", "n").takeLast(6)
         }
         if (id.isBlank()) return OkResult(false, "Provider 名称不能为空")
         if (request.baseUrl.isBlank()) return OkResult(false, "Base URL 不能为空")
@@ -337,13 +347,19 @@ class MimicryApplicationService(
         val cfg = CustomProviderConfig(
             id = id,
             name = request.name.ifBlank { id },
-            baseUrl = request.baseUrl.trim(),
+            baseUrl = normalizeBaseUrl(request.baseUrl),
             apiKey = request.apiKey.ifBlank { existing?.apiKey ?: "" },
-            models = request.models.filter { it.isNotBlank() },
+            models = (request.models.filter { it.isNotBlank() }.ifEmpty {
+                fetchRemoteModelIds(request.baseUrl, request.apiKey.ifBlank { existing?.apiKey ?: "" })
+            }),
+
             protocol = request.protocol,
         )
         customProviderStore.upsert(cfg)
         components.registry.registerProvider(customProviderToModelProvider(cfg))
+        if (currentProviderId == cfg.id && currentModel.isBlank() && cfg.models.isNotEmpty()) {
+            currentModel = cfg.models.first()
+        }
         eventBus.emit(AgentEvent.LogEvent("info", "Custom provider saved: ${cfg.name} ($id)", null))
         return OkResult(true)
     }
@@ -367,13 +383,17 @@ class MimicryApplicationService(
             CustomProviderConfig(
                 id = request.id.ifBlank { "probe" },
                 name = request.name.ifBlank { "probe" },
-                baseUrl = request.baseUrl,
+                baseUrl = normalizeBaseUrl(request.baseUrl),
                 apiKey = apiKey,
                 models = request.models,
                 protocol = request.protocol,
             )
         )
-        return ProviderTestResult(ok, message)
+        val found = if (ok) fetchRemoteModelIds(request.baseUrl, apiKey) else emptyList()
+        val detail = if (ok && found.isNotEmpty()) {
+            "$message。发现模型: ${found.take(12).joinToString(", ")}${if (found.size > 12) " 等共 ${found.size} 个" else ""}"
+        } else message
+        return ProviderTestResult(ok, detail)
     }
 
     override fun runtimeConfig(): RuntimeConfig {
