@@ -21,7 +21,7 @@ public class RenderScreenshotTests
     [AvaloniaFact]
     public void CaptureMainWindowToPng()
     {
-        var outDir = Path.Combine(Directory.GetCurrentDirectory(), "screenshots");
+        var outDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "screenshots"));
         Directory.CreateDirectory(outDir);
 
         var vm = new MainViewModel();
