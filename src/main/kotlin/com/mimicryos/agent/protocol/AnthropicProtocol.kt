@@ -684,6 +684,13 @@ class OpenAIResponsesProtocol(private val baseUrl: String = "https://api.openai.
         }
     }
 
+    override fun formatToolResult(toolUseId: String, result: ToolResultBlockParam): APIMessage =
+        APIMessage("user", listOf(APIContentBlock.ToolResult(toolUseId, result.content.map { when (it) {
+            is ResultContent.Text -> APIResultContent.Text(it.text)
+            is ResultContent.Image -> APIResultContent.Image(it.source.mediaType, it.source.data)
+            is ResultContent.ToolUse -> APIResultContent.Text("")
+        } }, result.isError)))
+
     override fun parseStreamChunk(chunk: String): List<APIEvent> {
         // Streaming over the Responses API uses SSE events with typed payloads;
         // until the engine switches to streaming transport, fall back to non-stream.
