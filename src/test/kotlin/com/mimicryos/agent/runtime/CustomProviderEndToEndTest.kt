@@ -31,9 +31,10 @@ class CustomProviderEndToEndTest {
             AppFactory.create(config),
             config,
             requestExecutor = { req, provider ->
-                // Echo which provider the engine actually used so we prove custom provider is selected
+                // Echo which model the engine actually used, in OpenAI Chat Completions
+                // format, because the custom provider runs through OpenAIChatProtocol.
                 val modelName = kotlinx.serialization.json.Json.parseToJsonElement(req.body).jsonObject["model"]?.let { it.jsonPrimitive.content } ?: ""
-                APIResponse(200, emptyMap(), """{"role":"assistant","content":[{"type":"text","text":"USED_PROVIDER=$modelName"}],"stop_reason":"end_turn"}""")
+                APIResponse(200, emptyMap(), """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"USED_PROVIDER=$modelName"}}]}""")
             },
         )
         val server = RuntimeServer(application = service, publishRuntimeInfo = false, checkExisting = false)
