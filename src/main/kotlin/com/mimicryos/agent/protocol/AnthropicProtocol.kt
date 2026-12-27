@@ -603,7 +603,7 @@ class OpenAIResponsesProtocol(private val baseUrl: String = "https://api.openai.
                     })
                 }
             })
-            config.maxTokens?.let { put("max_output_tokens", it) }
+            put("max_output_tokens", config.maxTokens ?: 4096)
             config.temperature?.let { put("temperature", it) }
             config.topP?.let { put("top_p", it) }
         }
