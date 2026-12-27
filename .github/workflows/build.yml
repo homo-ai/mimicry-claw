@@ -119,6 +119,16 @@ jobs:
         run: dotnet build gui/Mimicry.Gui/Mimicry.Gui.csproj -c Release
       - name: GUI and protocol tests
         run: dotnet test gui/Mimicry.Gui.Tests/Mimicry.Gui.Tests.csproj -c Release --results-directory gui/Mimicry.Gui.Tests/TestResults --logger "trx;LogFileName=gui-tests.trx"
+      - name: Render GUI screenshots (ubuntu)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          dotnet run --project gui/Mimicry.Gui.Shot/Mimicry.Gui.Shot.csproj -c Release -- gui/Mimicry.Gui.Tests/screenshots
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: gui-rendered-screenshots
+          path: gui/Mimicry.Gui.Tests/screenshots/
+          if-no-files-found: ignore
       - name: Test against the actual Kotlin runtime
         shell: bash
         run: |
@@ -148,12 +158,6 @@ jobs:
         with:
           name: gui-test-results-${{ matrix.os }}
           path: gui/Mimicry.Gui.Tests/TestResults/
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: gui-screenshots-${{ matrix.os }}
-          path: gui/Mimicry.Gui.Tests/screenshots/
-          if-no-files-found: ignore
     needs: build-jar
 
   publish-gui:
