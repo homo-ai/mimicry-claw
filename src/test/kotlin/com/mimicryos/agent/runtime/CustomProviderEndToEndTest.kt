@@ -9,6 +9,8 @@ import com.mimicryos.agent.app.TaskRunStatus
 import com.mimicryos.agent.provider.APIResponse
 import com.mimicryos.agent.provider.CustomProviderStore
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,7 +32,7 @@ class CustomProviderEndToEndTest {
             config,
             requestExecutor = { req, provider ->
                 // Echo which provider the engine actually used so we prove custom provider is selected
-                val modelName = kotlinx.serialization.json.Json.parseToJsonElement(req.body).jsonObject["model"]?.let { (it as kotlinx.serialization.json.JsonPrimitive).content } ?: ""
+                val modelName = kotlinx.serialization.json.Json.parseToJsonElement(req.body).jsonObject["model"]?.let { it.jsonPrimitive.content } ?: ""
                 APIResponse(200, emptyMap(), """{"role":"assistant","content":[{"type":"text","text":"USED_PROVIDER=$modelName"}],"stop_reason":"end_turn"}""")
             },
         )
