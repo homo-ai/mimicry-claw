@@ -21,6 +21,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import com.mimicryos.agent.protocol.OpenAIResponsesProtocol
+import com.mimicryos.agent.provider.CustomProviderConfig
+import com.mimicryos.agent.provider.customProviderToModelProvider
+import kotlin.test.assertNotNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -80,5 +84,50 @@ class CustomProviderRegressionTest {
         val events = proto.parseResponse(APIResponse(200, emptyMap(), payload))
         val msg = events.filterIsInstance<APIEvent.MessageStart>().firstOrNull()?.message
         assertEquals("OK", msg?.content?.filterIsInstance<APIContentBlock.Text>()?.joinToString("") { it.text })
+    }
+
+    @Test
+    fun `Responses API request uses instructions and input array`() {
+        val proto = OpenAIResponsesProtocol("https://api.openai.com/v1")
+        val req = proto.buildRequest(provider, "gpt-5", listOf(APIMessage("user", listOf(APIContentBlock.Text("Hi")))), emptyList(), "Be brief.", ProtocolConfig(maxTokens = 256))
+        val json = Json { ignoreUnknownKeys = true }
+        val body = json.parseToJsonElement(req.body).jsonObject
+        assertEquals("https://api.openai.com/v1/responses", req.url)
+        assertEquals("Be brief.", body["instructions"]!!.jsonPrimitive.content)
+        assertEquals("Hi", body["input"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content)
+        assertEquals(256, body["max_output_tokens"]!!.jsonPrimitive.content.toInt())
+    }
+
+    @Test
+    fun `Responses API parses text and function call output items`() {
+        val proto = OpenAIResponsesProtocol("https://api.openai.com/v1")
+        val payload = """
+            {"status":"completed","model":"gpt-5","usage":{"input_tokens":9,"output_tokens":4},
+             "output":[
+               {"type":"message","content":[{"type":"output_text","text":"Calling tool"}]},
+               {"type":"function_call","call_id":"fc_1","name":"Bash","arguments":"{\"command\":\"ls\"}"}
+             ]}
+        """.trimIndent()
+        val events = proto.parseResponse(APIResponse(200, emptyMap(), payload))
+        val msg = events.filterIsInstance<APIEvent.MessageStart>().firstOrNull()?.message
+        assertNotNull(msg)
+        val text = msg.content.filterIsInstance<APIContentBlock.Text>().joinToString { it.text }
+        assertEquals("Calling tool", text)
+        val tool = msg.content.filterIsInstance<APIContentBlock.ToolUse>().firstOrNull()
+        assertEquals("fc_1", tool?.id)
+        assertEquals("Bash", tool?.name)
+    }
+
+    @Test
+    fun `custom provider dispatches to the selected protocol`() {
+        fun protoFor(protocol: String): Protocol =
+            customProviderToModelProvider(
+                CustomProviderConfig(id = "custom-x", name = "X", baseUrl = "https://api.example.com/v1", apiKey = "k", models = listOf("m1"), protocol = protocol)
+            ).getProtocol(ProtocolType.CUSTOM_HTTP)
+        assertTrue(protoFor("anthropic") is OpenAIChatProtocol || protoFor("anthropic") is com.mimicryos.agent.protocol.AnthropicProtocol)
+        assertTrue(protoFor("anthropic") !is OpenAIChatProtocol)
+        assertTrue(protoFor("openai-responses") is OpenAIResponsesProtocol)
+        assertTrue(protoFor("gemini") !is OpenAIChatProtocol)
+        assertTrue(protoFor("openai-chat") is OpenAIChatProtocol)
     }
 }
