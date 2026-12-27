@@ -66,7 +66,10 @@ internal sealed class LiquidGlassDrawOperation : ICustomDrawOperation
         SKCanvas canvas = lease.SkCanvas;
         SKSurface? surface = lease.SkSurface;
         GRContext? grContext = lease.GrContext;
-        if (surface is null)
+        // Software rendering (remote desktop, VM without GPU, CI headless) must never run
+        // SKRuntimeEffect: Skia's software SkSL path JIT-compiles CPU code and can trigger
+        // SIGILL. In software rendering we fall back to the translucent tint only.
+        if (surface is null || grContext is null)
             return;
 
         // Margin needed for peak Snell refraction pull + chromatic dispersion + blur kernel.

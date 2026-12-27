@@ -93,15 +93,16 @@ public class GlassPanel : Decorator
 
         if (!OpticsEnabled)
         {
-            // Explicit solid-ish fallback: used for reduce-transparency, software
-            // rendering and remote desktop, where sampling would be wrong or unsafe.
-            var fallback = new SolidColorBrush(Color.FromArgb(235, 24, 24, 32));
-            context.DrawGeometry(fallback, null, fallbackGeometry);
+            // Explicit solid-ish fallback: reduce-transparency, software rendering and RDP.
+            context.DrawGeometry(new SolidColorBrush(Color.FromArgb(242, 21, 22, 30)), new Pen(new SolidColorBrush(Color.FromArgb(45, 167, 139, 250)), 1), fallbackGeometry);
             return;
         }
 
         // No pre-fill here: anything painted before the custom draw would end up in
         // the backdrop the shader samples. Tint is applied by the shader itself.
+        // A soft shadow under the glass gives it the floating depth the mockups have.
+        var shadowBrush = new SolidColorBrush(Color.FromArgb(40, 0, 0, 0));
+        context.DrawGeometry(shadowBrush, null, new RectangleGeometry(new Rect(0, 3, size.Width, size.Height), radius, radius));
 
         LiquidGlassRenderParams parameters = LiquidGlassRenderParams.ForPreset(Preset) with
         {
