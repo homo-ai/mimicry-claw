@@ -9,7 +9,7 @@ using Mimicry.Gui.ViewModels;
 using Mimicry.Gui.Views;
 using Xunit;
 
-[assembly: AvaloniaTestApplication(typeof(Mimicry.Gui.Program))]
+[assembly: AvaloniaTestApplication(typeof(Mimicry.Gui.Tests.TestAppBuilder))]
 
 namespace Mimicry.Gui.Tests;
 
