@@ -92,6 +92,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string _newProviderApiKey = "";
     public string NewProviderApiKey { get => _newProviderApiKey; set => SetProperty(ref _newProviderApiKey, value); }
     private string _newProviderModels = "";
+    private string _newProviderProtocol = "openai-chat";
+    public string NewProviderProtocol { get => _newProviderProtocol; set => SetProperty(ref _newProviderProtocol, value); }
+    public IReadOnlyList<string> ProtocolOptions { get; } = new[] { "openai-chat", "openai-responses", "anthropic", "gemini" };
+    public string ProtocolDisplay(string value) => value switch
+    {
+        "openai-responses" => "OpenAI Responses",
+        "anthropic" => "Anthropic Messages",
+        "gemini" => "Gemini",
+        _ => "OpenAI Chat Completions",
+    };
     public string NewProviderModels { get => _newProviderModels; set => SetProperty(ref _newProviderModels, value); }
     private string _providerMessage = "";
     public string ProviderMessage { get => _providerMessage; set => SetProperty(ref _providerMessage, value); }
@@ -102,7 +112,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         baseUrl = NewProviderBaseUrl.Trim(),
         apiKey = NewProviderApiKey,
         models = NewProviderModels.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
-        protocol = "openai-chat",
+        protocol = NewProviderProtocol,
     };
 
     private async Task SaveCustomProviderAsync(RuntimeClient client, CancellationToken ct)
