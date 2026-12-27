@@ -37,6 +37,8 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace compileKotlin
 
       - name: Run tests
+        env:
+          SPARK_TEST_KEY: ${{ secrets.SPARK_TEST_KEY }}
         run: ./gradlew --no-daemon --stacktrace test
 
       - name: Summarize test results
