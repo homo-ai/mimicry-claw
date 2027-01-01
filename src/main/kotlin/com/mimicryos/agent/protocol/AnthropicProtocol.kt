@@ -710,3 +710,170 @@ class OpenAIResponsesProtocol(private val baseUrl: String = "https://api.openai.
         }
     }
 }
+
+/**
+ * Google Interactions API (the successor to generateContent, used by `client.interactions.create()`).
+ *
+ * Wire shape (from the google-genai SDK quickstart):
+ * - POST {base}/interactions
+ * - auth: header `x-goog-api-key`
+ * - request: {"model": ..., "input": <string | steps array>, "systemInstruction": "...",
+ *             "tools": [{"type":"function","name","description","parameters"}],
+ *             "generationConfig": {"maxOutputTokens","temperature",...}, "store": false}
+ * - tool calls come back as steps with type "function_call" (name / callId / arguments JSON string)
+ * - tool results are sent as input steps: {"type":"function_result","name","callId","result"}
+ * - text answers arrive as steps with type "text" (blocks with text) / outputText convenience
+ */
+class GoogleInteractionsProtocol(private val baseUrl: String = "https://generativelanguage.googleapis.com/v1") : Protocol {
+    override val type: ProtocolType = ProtocolType.GOOGLE_GEMINI
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; prettyPrint = false }
+
+    override fun getEndpoint(provider: ModelProvider, model: String): String {
+        val trimmed = baseUrl.trimEnd('/')
+        return if (trimmed.endsWith("/interactions")) trimmed else "$trimmed/interactions"
+    }
+
+    override fun getHeaders(provider: ModelProvider, config: ProtocolConfig): Map<String, String> {
+        val h = mutableMapOf("Content-Type" to "application/json")
+        provider.authConfig.apiKey?.let { h["x-goog-api-key"] = it }
+        return h
+    }
+
+    override fun buildRequest(provider: ModelProvider, model: String, messages: List<APIMessage>, tools: List<APITool>, systemPrompt: String, config: ProtocolConfig): APIRequest {
+        val input = mutableListOf<JsonObject>()
+        messages.forEach { msg ->
+            val text = msg.content.filterIsInstance<APIContentBlock.Text>().joinToString("\n") { it.text }
+            if (text.isNotBlank()) input.add(buildJsonObject { put("type", "user_input"); put("content", buildJsonArray { add(buildJsonObject { put("type", "text"); put("text", text) }) }) })
+            msg.content.filterIsInstance<APIContentBlock.ToolUse>().forEach { tu ->
+                input.add(buildJsonObject {
+                    put("type", "function_call")
+                    put("callId", tu.id)
+                    put("name", tu.name)
+                    put("arguments", buildJsonObject { tu.input.forEach { (k, v) -> put(k, anyToJsonElement(v)) } }.toString())
+                })
+            }
+            msg.content.filterIsInstance<APIContentBlock.ToolResult>().forEach { tr ->
+                input.add(buildJsonObject {
+                    put("type", "function_result")
+                    put("name", tr.toolUseId)
+                    put("callId", tr.toolUseId)
+                    put("result", tr.content.mapNotNull { (it as? APIResultContent.Text)?.text }.joinToString("\n"))
+                })
+            }
+        }
+        val body = buildJsonObject {
+            put("model", model)
+            put("input", buildJsonArray { input.forEach { add(it) } })
+            if (systemPrompt.isNotEmpty()) put("systemInstruction", systemPrompt)
+            if (tools.isNotEmpty()) put("tools", buildJsonArray {
+                tools.forEach { tool ->
+                    add(buildJsonObject {
+                        put("type", "function")
+                        put("name", tool.name)
+                        put("description", tool.description)
+                        put("parameters", buildJsonObject { tool.inputSchema.forEach { (k, v) -> put(k, anyToJsonElement(v)) } })
+                    })
+                }
+            })
+            put("store", false)
+            put("generationConfig", buildJsonObject {
+                put("maxOutputTokens", config.maxTokens ?: 4096)
+                config.temperature?.let { put("temperature", it) }
+                config.topP?.let { put("topP", it) }
+            })
+        }
+        return APIRequest(url = getEndpoint(provider, model), method = "POST", headers = getHeaders(provider, config), body = body.toString(), timeoutMs = config.timeoutMs)
+    }
+
+    override fun parseResponse(response: APIResponse): List<APIEvent> {
+        if (response.statusCode != 200) {
+            val detail = runCatching {
+                val o = json.parseToJsonElement(response.body) as? JsonObject
+                (o?.get("error")?.let { it as? JsonObject }?.get("message")?.let { it as? JsonPrimitive }?.contentOrNull)
+                    ?: response.body.take(300)
+            }.getOrDefault(response.body.take(300))
+            return listOf(APIEvent.Error(APIError("http_error", "HTTP ${response.statusCode}: $detail", response.statusCode, response.statusCode in 429..599)))
+        }
+        return try {
+            val obj = json.parseToJsonElement(response.body) as? JsonObject
+                ?: return listOf(APIEvent.Error(APIError("parse_error", "Response root is not an object", 0, false)))
+            val steps = obj["steps"] as? JsonArray
+                ?: return listOf(APIEvent.Error(APIError("parse_error", "Missing steps: " + response.body.take(200), 0, false)))
+
+            val textParts = mutableListOf<String>()
+            val toolCalls = mutableListOf<QueryEngine.ToolCall>()
+            steps.forEach { el ->
+                val step = el as? JsonObject ?: return@forEach
+                when (step["type"]?.jsonPrimitive?.contentOrNull) {
+                    "text" -> (step["blocks"] as? JsonArray ?: step["content"] as? JsonArray)?.forEach { b ->
+                        val block = b as? JsonObject ?: return@forEach
+                        (block["text"] as? JsonPrimitive)?.contentOrNull?.let { textParts.add(it) }
+                    }
+                    "function_call" -> toolCalls.add(
+                        QueryEngine.ToolCall(
+                            id = (step["callId"] as? JsonPrimitive)?.contentOrNull ?: (step["id"] as? JsonPrimitive)?.contentOrNull ?: "",
+                            name = (step["name"] as? JsonPrimitive)?.contentOrNull ?: "",
+                            input = try {
+                                (json.parseToJsonElement((step["arguments"] as? JsonPrimitive)?.contentOrNull ?: "{}") as? JsonObject)
+                                    ?.mapValues { if (it.value is JsonPrimitive && it.value !is JsonNull) it.value.jsonPrimitive.content else it.value.toString() } ?: emptyMap()
+                            } catch (e: Exception) { emptyMap() }
+                        )
+                    )
+                    else -> {}
+                }
+            }
+            val usage = obj["usage"] as? JsonObject
+            val inputTokens = (usage?.get("inputTokens") as? JsonPrimitive)?.longOrNull
+                ?: (usage?.get("promptTokenCount") as? JsonPrimitive)?.longOrNull ?: 0L
+            val outputTokens = (usage?.get("outputTokens") as? JsonPrimitive)?.longOrNull
+                ?: (usage?.get("candidatesTokenCount") as? JsonPrimitive)?.longOrNull ?: 0L
+
+            val contentBlocks = mutableListOf<APIContentBlock>()
+            val text = textParts.joinToString("\n")
+            if (text.isNotEmpty()) contentBlocks.add(APIContentBlock.Text(text))
+            toolCalls.forEach { tc -> contentBlocks.add(APIContentBlock.ToolUse(tc.id, tc.name, tc.input)) }
+            if (contentBlocks.isEmpty()) contentBlocks.add(APIContentBlock.Text(""))
+
+            val apiMessage = APIMessage(
+                role = "assistant",
+                content = contentBlocks,
+                usage = APIUsage(inputTokens, outputTokens, 0L, 0L),
+                stopReason = if (toolCalls.isEmpty()) "stop" else "tool_use",
+                model = (obj["model"] as? JsonPrimitive)?.contentOrNull,
+            )
+            val events = mutableListOf<APIEvent>()
+            events.add(APIEvent.MessageStart(apiMessage))
+            contentBlocks.forEachIndexed { i, _ -> events.add(APIEvent.ContentBlockStart(i, contentBlocks[i])) }
+            contentBlocks.forEachIndexed { i, _ -> events.add(APIEvent.ContentBlockStop(i)) }
+            events.add(APIEvent.MessageDelta(APIDelta.StopReason(apiMessage.stopReason ?: "stop"), APIUsage(inputTokens, outputTokens, 0L, 0L)))
+            events.add(APIEvent.MessageStop())
+            events
+        } catch (e: Exception) {
+            listOf(APIEvent.Error(APIError("parse_error", "Parse error: ${e.message}", 0, false)))
+        }
+    }
+
+    override fun parseStreamChunk(chunk: String): List<APIEvent> {
+        return try {
+            val obj = json.parseToJsonElement(chunk) as? JsonObject ?: return emptyList()
+            when (obj["eventType"]?.jsonPrimitive?.contentOrNull ?: obj["event_type"]?.jsonPrimitive?.contentOrNull) {
+                "step.delta" -> {
+                    val delta = obj["delta"] as? JsonObject
+                    val text = (delta?.get("text") as? JsonPrimitive)?.contentOrNull.orEmpty()
+                    if (text.isNotEmpty()) listOf(APIEvent.ContentBlockDelta(0, APIDelta.TextDelta(text))) else emptyList()
+                }
+                "interaction.completed", "interaction.done" -> listOf(APIEvent.MessageStop())
+                else -> emptyList()
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    override fun formatToolResult(toolUseId: String, result: ToolResultBlockParam): APIMessage =
+        APIMessage("user", listOf(APIContentBlock.ToolResult(toolUseId, result.content.map { when (it) {
+            is ResultContent.Text -> APIResultContent.Text(it.text)
+            is ResultContent.Image -> APIResultContent.Image(it.source.mediaType, it.source.data)
+            is ResultContent.ToolUse -> APIResultContent.Text("")
+        } }, result.isError)))
+}

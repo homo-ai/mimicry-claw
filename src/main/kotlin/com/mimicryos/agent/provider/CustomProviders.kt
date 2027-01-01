@@ -3,6 +3,7 @@ package com.mimicryos.agent.provider
 import com.mimicryos.agent.core.ValidationResult
 import com.mimicryos.agent.protocol.AnthropicProtocol
 import com.mimicryos.agent.protocol.GeminiProtocol
+import com.mimicryos.agent.protocol.GoogleInteractionsProtocol
 import com.mimicryos.agent.protocol.OpenAIChatProtocol
 import com.mimicryos.agent.protocol.OpenAIResponsesProtocol
 import kotlinx.serialization.Serializable
@@ -108,6 +109,7 @@ class CustomModelProvider(
         CustomProtocols.ANTHROPIC -> AnthropicProtocol(baseUrl = config.baseUrl)
         CustomProtocols.GEMINI -> GeminiProtocol(baseUrl = config.baseUrl)
         CustomProtocols.OPENAI_RESPONSES -> OpenAIResponsesProtocol(baseUrl = config.baseUrl)
+        CustomProtocols.GEMINI_INTERACTIONS -> GoogleInteractionsProtocol(baseUrl = config.baseUrl)
         else -> OpenAIChatProtocol(baseUrl = config.baseUrl)
     }
 
@@ -124,6 +126,7 @@ class CustomModelProvider(
         CustomProtocols.ANTHROPIC -> ProtocolType.ANTHROPIC_MESSAGES
         CustomProtocols.GEMINI -> ProtocolType.GOOGLE_GEMINI
         CustomProtocols.OPENAI_RESPONSES -> ProtocolType.OPENAI_RESPONSES
+        CustomProtocols.GEMINI, CustomProtocols.GEMINI_INTERACTIONS -> ProtocolType.GOOGLE_GEMINI
         else -> ProtocolType.OPENAI_CHAT_COMPLETIONS
     }
 }
@@ -152,22 +155,25 @@ object CustomProtocols {
     const val OPENAI_RESPONSES = "openai-responses"
     const val ANTHROPIC = "anthropic"
     const val GEMINI = "gemini"
+    const val GEMINI_INTERACTIONS = "gemini-interactions"
 
     fun normalize(value: String): String = when (value.trim().lowercase()) {
         OPENAI_RESPONSES, "responses", "openai-responses-api" -> OPENAI_RESPONSES
         ANTHROPIC, "anthropic-messages", "claude" -> ANTHROPIC
-        GEMINI, "google", "google-gemini" -> GEMINI
+        GEMINI, "google-generate-content", "generate-content" -> GEMINI
+        GEMINI_INTERACTIONS, "google-interactions", "interactions" -> GEMINI_INTERACTIONS
         else -> OPENAI_CHAT
     }
 
     fun displayName(value: String): String = when (normalize(value)) {
-        OPENAI_RESPONSES -> "OpenAI Responses"
-        ANTHROPIC -> "Anthropic Messages"
-        GEMINI -> "Gemini"
-        else -> "OpenAI Chat Completions"
+        OPENAI_RESPONSES -> "OpenAI Responses (/responses)"
+        ANTHROPIC -> "Anthropic Messages (/v1/messages)"
+        GEMINI -> "Google generateContent (/models/{model}:generateContent)"
+        GEMINI_INTERACTIONS -> "Google Interactions (/interactions)"
+        else -> "Chat Completions (/chat/completions)"
     }
 
-    val all = listOf(OPENAI_CHAT, OPENAI_RESPONSES, ANTHROPIC, GEMINI)
+    val all = listOf(OPENAI_CHAT, OPENAI_RESPONSES, ANTHROPIC, GEMINI, GEMINI_INTERACTIONS)
 }
 
 suspend fun fetchRemoteModelIds(baseUrl: String, apiKey: String, protocol: String = CustomProtocols.OPENAI_CHAT): List<String> {
@@ -183,7 +189,7 @@ suspend fun fetchRemoteModelIds(baseUrl: String, apiKey: String, protocol: Strin
                 connection.setRequestProperty("x-api-key", apiKey)
                 connection.setRequestProperty("anthropic-version", "2023-06-01")
             }
-            CustomProtocols.GEMINI -> connection.setRequestProperty("x-goog-api-key", apiKey)
+            CustomProtocols.GEMINI, CustomProtocols.GEMINI_INTERACTIONS -> connection.setRequestProperty("x-goog-api-key", apiKey)
             else -> connection.setRequestProperty("Authorization", "Bearer $apiKey")
         }
         val code = connection.responseCode
@@ -216,7 +222,7 @@ suspend fun testCustomProvider(config: CustomProviderConfig): Pair<Boolean, Stri
                 connection.setRequestProperty("x-api-key", config.apiKey)
                 connection.setRequestProperty("anthropic-version", "2023-06-01")
             }
-            CustomProtocols.GEMINI -> connection.setRequestProperty("x-goog-api-key", config.apiKey)
+            CustomProtocols.GEMINI, CustomProtocols.GEMINI_INTERACTIONS -> connection.setRequestProperty("x-goog-api-key", config.apiKey)
             else -> if (config.apiKey.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer ${config.apiKey}")
         }
         val code = connection.responseCode

@@ -202,4 +202,25 @@ class ProtocolConformanceTest {
             projectDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `google interactions protocol is spoken correctly end to end`() = runBlocking {
+        val mock = MockServer()
+        mock.server.createContext("/v1/interactions") { ex ->
+            handle(ex, mock) { _, obj, request, m ->
+                assertShape(request.requestHeaders.getFirst("x-goog-api-key") == "secret-interactions", "x-goog-api-key header missing", m)
+                assertShape(obj["model"] is JsonPrimitive, "model must be a string", m)
+                assertShape(obj["input"] is JsonArray && (obj["input"] as JsonArray).isNotEmpty(), "input must be a non-empty array", m)
+                assertShape(obj["systemInstruction"] is JsonPrimitive, "systemInstruction must be present", m)
+                val gen = obj["generationConfig"] as? JsonObject
+                assertShape(gen?.get("maxOutputTokens") is JsonPrimitive, "generationConfig.maxOutputTokens must be present", m)
+                assertShape(obj["store"] == kotlinx.serialization.json.JsonPrimitive(false), "store must be false for client-side history", m)
+                200 to """{"id":"int_1","model":"gemini-conformance","steps":[{"type":"text","blocks":[{"type":"text","text":"INTERACTIONS_OK"}]}],"usage":{"inputTokens":5,"outputTokens":3}}"""
+            }
+        }
+        mock.start()
+        runCustomProviderFlow(mock, protocol = "gemini-interactions", baseUrl = "http://127.0.0.1:${mock.port}/v1", apiKey = "secret-interactions", model = "gemini-conformance", expected = "INTERACTIONS_OK")
+        assertTrue(mock.paths.contains("/v1/interactions"), "expected /v1/interactions call, got ${mock.paths}")
+        assertTrue(mock.failures.isEmpty(), "wire-format violations: ${mock.failures}")
+    }
 }

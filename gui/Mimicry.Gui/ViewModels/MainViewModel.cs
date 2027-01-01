@@ -94,12 +94,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string _newProviderModels = "";
     private string _newProviderProtocol = "openai-chat";
     public string NewProviderProtocol { get => _newProviderProtocol; set => SetProperty(ref _newProviderProtocol, value); }
-    public IReadOnlyList<string> ProtocolOptions { get; } = new[] { "openai-chat", "openai-responses", "anthropic", "gemini" };
+    public IReadOnlyList<string> ProtocolOptions { get; } = new[] { "openai-chat", "openai-responses", "anthropic", "gemini", "gemini-interactions" };
     public string ProtocolDisplay(string value) => value switch
     {
         "openai-responses" => "OpenAI Responses",
         "anthropic" => "Anthropic Messages",
-        "gemini" => "Gemini",
+        "gemini" => "Google generateContent",
+        "gemini-interactions" => "Google Interactions",
         _ => "OpenAI Chat Completions",
     };
     public string NewProviderModels { get => _newProviderModels; set => SetProperty(ref _newProviderModels, value); }
