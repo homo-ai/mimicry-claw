@@ -313,7 +313,7 @@ jobs:
   release:
     name: Publish desktop preview
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: package
+    needs: [package, build-gui]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -378,6 +378,7 @@ jobs:
           set -euo pipefail
           tag="desktop-preview-latest"
           assets=(artifacts/mimicry-claw-*/mimicry-claw-*.zip)
+          shots=(artifacts/gui-rendered-screenshots/*.png)
           {
             echo "## Mimicry Claw 最新桌面预览（固定链接）"
             echo ""
@@ -391,6 +392,8 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "Mimicry Claw Desktop Preview (latest)" --notes-file latest_notes.md
             gh release upload "$tag" "${assets[@]}" --clobber
+            gh release upload "$tag" "${shots[@]}" --clobber 2>/dev/null || true
           else
             gh release create "$tag" --target "$GITHUB_SHA" --title "Mimicry Claw Desktop Preview (latest)" --notes-file latest_notes.md --prerelease "${assets[@]}"
+            gh release upload "$tag" "${shots[@]}" --clobber 2>/dev/null || true
           fi
