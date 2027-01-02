@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -198,7 +199,8 @@ class MimicryApplicationService(
             eventBus.emit(AgentEvent.SessionCreated(sessionId, config.projectDir))
         }
 
-        val job = scope.launch { executeTask(taskId) }
+        @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.ATOMIC) { executeTask(taskId) }
         jobs[taskId] = job
         return info
     }
@@ -425,7 +427,7 @@ class MimicryApplicationService(
         val mutex = sessionMutexes.computeIfAbsent(initial.sessionId) { Mutex() }
         try {
             mutex.withLock {
-                if (jobs[taskId]?.isCancelled == true) return
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 val now = System.currentTimeMillis()
                 updateTask(taskId) {
                     it.copy(status = TaskRunStatus.RUNNING, startedAt = now)
@@ -440,7 +442,14 @@ class MimicryApplicationService(
                 val userMessageId = UUID.randomUUID().toString()
                 eventBus.emit(AgentEvent.MessageEvent(taskId, userMessageId, "user", current.prompt))
                 val stream = engine.submitMessage(current.prompt, QueryEngine.SubmitOptions(uuid = userMessageId))
-                val messages = withTimeout(config.taskTimeoutMs) { stream.run() }
+                val messages = try {
+                    withTimeout(config.taskTimeoutMs) { stream.run() }
+                } catch (e: Throwable) {
+                    if (stream.history.isNotEmpty()) {
+                        components.sessionManager.saveMessages(current.sessionId, com.mimicryos.agent.core.completeHistory(stream.history))
+                    }
+                    throw e
+                }
                 components.sessionManager.saveMessages(current.sessionId, messages)
 
                 val text = extractFinalText(messages)
@@ -589,6 +598,12 @@ class MimicryApplicationService(
     }
 
     private fun buildSystemPrompt(task: TaskInfo): String {
+        val os = System.getProperty("os.name")
+        val hint = if (os.startsWith("Windows")) " The Bash tool uses Git Bash when installed, otherwise cmd.exe; prefer Windows-compatible commands if a Unix command fails." else ""
+        return baseSystemPrompt(task) + "\nOperating system: $os.$hint"
+    }
+
+    private fun baseSystemPrompt(task: TaskInfo): String {
         val sb = StringBuilder()
         sb.append("You are Mimicry, a coding assistant working in ")
             .append(config.projectDir)

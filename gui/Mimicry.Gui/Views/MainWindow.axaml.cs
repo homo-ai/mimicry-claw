@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -13,59 +12,38 @@ namespace Mimicry.Gui.Views;
 public partial class MainWindow : Window
 {
     public CommandRunner Runner { get; } = new();
-    private MainViewModel? _observed;
-    private GridLength _bottomHeight = new(220);
     private WindowState _beforeFullscreen = WindowState.Normal;
     private bool _confirmationOpen;
 
     public MainWindow()
     {
         AvaloniaXamlLoader.Load(this);
+        this.FindControl<TextBox>("PromptBox")!.AddHandler(KeyDownEvent, PromptKeyDown, RoutingStrategies.Tunnel);
+        var chat = this.FindControl<ScrollViewer>("ChatScroll")!;
+        chat.ScrollChanged += (_, e) =>
+        {
+            if (e.ExtentDelta.Y > 0 && ViewModel?.IsWork == true &&
+                chat.Offset.Y >= chat.Extent.Height - e.ExtentDelta.Y - chat.Viewport.Height - 40)
+                chat.ScrollToEnd();
+        };
         AddHandler(KeyDownEvent, WindowKeyDown, RoutingStrategies.Tunnel);
-        DataContextChanged += (_, _) => ObserveViewModel();
         Closed += (_, _) =>
         {
-            if (_observed is not null) _observed.PropertyChanged -= ViewModelChanged;
             Runner.Dispose();
         };
     }
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 
-    private void ObserveViewModel()
-    {
-        if (_observed is not null) _observed.PropertyChanged -= ViewModelChanged;
-        _observed = ViewModel;
-        if (_observed is not null) _observed.PropertyChanged += ViewModelChanged;
-        ApplyBottomVisibility();
-    }
-
-    private void ViewModelChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(MainViewModel.BottomVisible)) ApplyBottomVisibility();
-    }
-
-    private void ApplyBottomVisibility()
-    {
-        var grid = this.FindControl<Grid>("BodyGrid");
-        if (grid is null) return;
-        if (ViewModel?.BottomVisible != false)
-        {
-            grid.RowDefinitions[1].Height = new GridLength(5);
-            grid.RowDefinitions[2].Height = _bottomHeight;
-        }
-        else
-        {
-            if (grid.RowDefinitions[2].Height.Value > 0) _bottomHeight = grid.RowDefinitions[2].Height;
-            grid.RowDefinitions[1].Height = new GridLength(0);
-            grid.RowDefinitions[2].Height = new GridLength(0);
-        }
-    }
-
     private void GlassLabClicked(object? sender, RoutedEventArgs e)
     {
         var lab = new GlassLabWindow();
         lab.Show(this);
+    }
+
+    private void GlassSliderChanged(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (Application.Current is { } app) app.Resources["GlassStrength"] = e.NewValue;
     }
 
     private void CloseClicked(object? sender, RoutedEventArgs e) => Close();

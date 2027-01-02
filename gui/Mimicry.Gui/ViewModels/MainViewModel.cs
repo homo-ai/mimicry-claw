@@ -219,7 +219,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string _permissionMode = "Unknown";
     public string PermissionMode { get => _permissionMode; private set { if (SetProperty(ref _permissionMode, value)) OnPropertyChanged(nameof(PermissionModeText)); } }
     private string? _runningTaskId;
-    public string? RunningTaskId { get => _runningTaskId; private set => SetProperty(ref _runningTaskId, value); }
+    public string? RunningTaskId { get => _runningTaskId; private set { if (SetProperty(ref _runningTaskId, value)) { OnPropertyChanged(nameof(HasRunningTask)); OnPropertyChanged(nameof(WorkStatusBadge)); } } }
     private string? _activeSessionId;
     public string? ActiveSessionId { get => _activeSessionId; private set => SetProperty(ref _activeSessionId, value); }
     private SessionSummary? _selectedSession;
@@ -254,7 +254,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsToolActivity => CurrentPage == "Tool Activity";
     public bool IsConversations => CurrentPage == "Conversations";
     private bool _bottomVisible = false;
-    private bool _isDarkTheme = false;
+    private bool _isDarkTheme = true;
     public bool IsDarkTheme { get => _isDarkTheme; set { if (SetProperty(ref _isDarkTheme, value)) ThemeChanged?.Invoke(this, value); } }
     public event EventHandler<bool>? ThemeChanged;
     public static readonly string[] NavPages = { "Work", "Projects", "Activity", "Automations", "Library", "Settings" };
@@ -272,6 +272,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsSettings => CurrentPage == "Settings";
     public bool BottomVisible { get => _bottomVisible; set => SetProperty(ref _bottomVisible, value); }
     public ObservableCollection<PlanStepRow> PlanSteps { get; } = new();
+    public bool HasNoPermissions => Permissions.Count == 0;
     public bool HasPlanSteps => PlanSteps.Count > 0;
     public bool HasNoPlanSteps => PlanSteps.Count == 0;
     private string _planStatusBadge = "无计划";
@@ -414,8 +415,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _snapshotSeq = Math.Max(_snapshotSeq, snapshot.LastEventSeq);
         ProjectDir = snapshot.ProjectDir;
         ProviderId = snapshot.ProviderId;
+        if (string.IsNullOrEmpty(ModelInput) || ModelInput == Model) ModelInput = snapshot.Model;
         Model = snapshot.Model;
-        ModelInput = snapshot.Model;
         PermissionMode = snapshot.PermissionMode;
         RunningTaskId = snapshot.RunningTaskId;
         OnPropertyChanged(nameof(WorkStatusBadge));
@@ -429,6 +430,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SessionIdText));
         OnPropertyChanged(nameof(ProjectShortText));
         OnPropertyChanged(nameof(WorkTitleText));
+        var keepId = SelectedSession?.Id;
         Replace(Sessions, snapshot.Sessions);
         Replace(Tasks, snapshot.Tasks);
         Replace(Agents, snapshot.Agents);
@@ -454,7 +456,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 ?? snapshot.Sessions.OrderByDescending(s => s.LastActiveAt).FirstOrDefault()?.Id;
             if (initial is not null) ActivateSession(initial);
         }
-        SelectedSession = Sessions.FirstOrDefault(s => s.Id == ActiveSessionId);
+        SelectedSession = Sessions.FirstOrDefault(s => s.Id == (keepId ?? ActiveSessionId));
         if (snapshot.Plan is { } plan)
         {
             PlanText = $"{plan.Status}\n" + string.Join("\n", plan.Steps.Select(s => $"{s.Status} · {s.Title}\n{s.Detail}"));
@@ -585,13 +587,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 if (envelope.Seq > _snapshotSeq && RunningTaskId == taskId) RunningTaskId = null;
                 // Results are task metadata. Keep the full message stream instead of replacing it with result.
                 AddLog($"{type} · {taskId}");
+                if (type == "task_failed" && state is not null && !state.Messages.Any(m => m.Id == "fail-" + taskId))
+                {
+                    var failure = new MessageItem { Id = "fail-" + taskId, Role = "系统", Text = "任务失败：" + String(e, "error"), Timestamp = envelope.Timestamp };
+                    state.Messages.Add(failure);
+                    if (sessionId == ActiveSessionId) Messages.Add(failure);
+                }
                 break;
             case "runtime_status":
                 ConnectionStatus = $"Runtime · {String(e, "status")}";
                 break;
             case "plan_updated":
                 if (envelope.Seq > _snapshotSeq)
-                    PlanText = String(e, "status") + "\n" + (e.TryGetProperty("steps", out var steps) ? steps.ToString() : "");
+                {
+                    PlanSteps.Clear();
+                    if (e.TryGetProperty("steps", out var steps) && steps.ValueKind == JsonValueKind.Array)
+                        foreach (var s in steps.EnumerateArray())
+                            PlanSteps.Add(new PlanStepRow(new PlanStepInfo { Title = String(s, "title"), Status = String(s, "status") }));
+                    OnPropertyChanged(nameof(HasPlanSteps));
+                    OnPropertyChanged(nameof(HasNoPlanSteps));
+                }
                 break;
             case "file_changed":
                 if (sessionId == ActiveSessionId) AddLog($"File {String(e, "operation")} · {String(e, "path")}");
@@ -607,7 +622,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void RefreshPermissions()
     {
-        Replace(Permissions, _permissions.Values.Where(p => _taskSessions.GetValueOrDefault(p.TaskId) == ActiveSessionId));
+        Replace(Permissions, _permissions.Values.Where(p => p.CanRespond || _taskSessions.GetValueOrDefault(p.TaskId) == ActiveSessionId));
+        OnPropertyChanged(nameof(HasNoPermissions));
         OnPropertyChanged(nameof(PendingPermissionCount));
     }
 
@@ -739,8 +755,8 @@ public sealed class PlanStepRow
     {
         Title = info.Title;
         Detail = info.Detail ?? "";
-        Status = info.Status;
-        Icon = info.Status switch
+        Status = info.Status.ToLowerInvariant();
+        Icon = Status switch
         {
             "completed" or "done" or "succeeded" => "✓",
             "in_progress" or "running" => "◉",

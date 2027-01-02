@@ -136,7 +136,8 @@ object BashTool : Tool<BashInput, BashOutput> {
         return try {
             val timeoutMs = args.timeout?.toLong() ?: 60_000L
             val shellCommand = if (System.getProperty("os.name").lowercase().contains("windows")) {
-                listOf("cmd", "/c", args.command)
+                val gitBash = java.io.File((System.getenv("ProgramFiles") ?: "C:\\Program Files") + "\\Git\\bin\\bash.exe")
+                if (gitBash.isFile) listOf(gitBash.path, "-c", args.command) else listOf("cmd", "/c", args.command)
             } else {
                 listOf("/bin/sh", "-c", args.command)
             }
@@ -146,13 +147,21 @@ object BashTool : Tool<BashInput, BashOutput> {
                 .start()
 
             val stdout = java.util.concurrent.CompletableFuture.supplyAsync {
-                process.inputStream.bufferedReader().use { it.readText() }
+                decodeProcessOutput(process.inputStream.use { it.readBytes() })
             }
             val stderr = java.util.concurrent.CompletableFuture.supplyAsync {
-                process.errorStream.bufferedReader().use { it.readText() }
+                decodeProcessOutput(process.errorStream.use { it.readBytes() })
             }
 
-            val completed = process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+            val completed = try {
+                kotlinx.coroutines.runInterruptible(kotlinx.coroutines.Dispatchers.IO) {
+                    process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                process.descendants().forEach { it.destroyForcibly() }
+                process.destroyForcibly()
+                throw e
+            }
             if (!completed) {
                 // With a shell wrapper, destroying only the shell can leave children running.
                 process.descendants().forEach { it.destroyForcibly() }
@@ -163,6 +172,8 @@ object BashTool : Tool<BashInput, BashOutput> {
                 val err = stderr.get()
                 ToolResult(BashOutput(out, err, process.exitValue()))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ToolResult(BashOutput("", e.message ?: "Unknown error", -1, false))
         }
@@ -1108,3 +1119,9 @@ data class EnterWorktreeInput(val path: String, val branch: String? = null)
 data class EnterWorktreeOutput(val success: Boolean, val path: String, val error: String? = null)
 data class ExitWorktreeInput(val confirm: Boolean = false)
 data class ExitWorktreeOutput(val success: Boolean, val error: String? = null)
+
+private fun decodeProcessOutput(bytes: ByteArray): String = try {
+    Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+} catch (e: java.nio.charset.CharacterCodingException) {
+    String(bytes, java.nio.charset.Charset.forName(System.getProperty("native.encoding") ?: "UTF-8"))
+}

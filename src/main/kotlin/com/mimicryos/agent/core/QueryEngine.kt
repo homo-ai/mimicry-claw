@@ -208,6 +208,8 @@ class QueryEngine(val config: QueryEngineConfig) {
                             emit(AgentEvent.FileChanged(config.eventTaskId, path, toolCall.name.lowercase(), "Tool ${toolCall.name} completed"))
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     val message = e.message ?: e.toString()
                     appendToolError(messages, toolResults, toolCall, "Tool ${toolCall.name} failed: $message")
@@ -374,10 +376,14 @@ class MessageStream(private val engine: QueryEngine, private val prompt: String,
     var lastResult: QueryEngine.AgentLoopResult? = null
         private set
 
+    var history: List<Message> = emptyList()
+        private set
+
     suspend fun run(): List<Message> {
         val userMessage = Message.User(uuid = options.uuid ?: java.util.UUID.randomUUID().toString(), message = UserMessage("user", Content.Text(prompt)))
         val messages = engine.getMessages().toMutableList()
         messages.add(userMessage)
+        history = messages
         val systemPrompt = engine.config.customSystemPrompt ?: "You are a helpful AI assistant."
         val toolUseContext = ToolUseContext(options = ToolOptions(mainLoopModel = engine.config.mainLoopModel, tools = engine.config.tools, thinkingConfig = engine.config.thinkingConfig, agentDefinitions = AgentDefinitionsResult(engine.config.agents, engine.config.agents), isNonInteractiveSession = true, cwd = engine.config.cwd, mcpClients = engine.config.mcpClients, mcpResources = engine.config.mcpResources, toolPermissionContext = engine.config.toolPermissionContext), abortController = engine.abortController, readFileState = engine.config.readFileCache, getAppState = engine.config.getAppState, setAppState = engine.config.setAppState, messages = messages)
         val result = engine.runAgentLoop(messages, systemPrompt, engine.config.canUseTool, toolUseContext)
@@ -405,3 +411,11 @@ private fun isReadOnlySafe(tool: Tool<Any, Any>, input: Any): Boolean = try {
 }
 
 class AgentHookBlockedException(message: String) : Exception(message)
+
+/** Drops a trailing tool call that never got all of its results, so the saved history stays valid. */
+fun completeHistory(messages: List<Message>): List<Message> {
+    val index = messages.indexOfLast { m -> m is Message.Assistant && m.message.content.any { it is ContentBlock.ToolUse } }
+    if (index < 0) return messages
+    val calls = (messages[index] as Message.Assistant).message.content.count { it is ContentBlock.ToolUse }
+    return if (messages.size - index - 1 < calls) messages.take(index) else messages.toList()
+}

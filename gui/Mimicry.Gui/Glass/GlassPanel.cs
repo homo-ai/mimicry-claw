@@ -48,12 +48,18 @@ public class GlassPanel : Decorator
     public static readonly StyledProperty<bool> OpticsEnabledProperty =
         AvaloniaProperty.Register<GlassPanel, bool>(nameof(OpticsEnabled), true);
 
+    public static readonly StyledProperty<double> StrengthProperty =
+        AvaloniaProperty.Register<GlassPanel, double>(nameof(Strength), 0.1);
+    public double Strength { get => GetValue(StrengthProperty); set => SetValue(StrengthProperty, value); }
+
+    public GlassPanel() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+
     static GlassPanel()
     {
         AffectsRender<GlassPanel>(
             PresetProperty, CornerRadiusProperty, SmoothingProperty, TintProperty,
             DispersionProperty, RefractionProperty, IndexOfRefractionProperty,
-            BlurRadiusProperty, FresnelIntensityProperty, OpticsEnabledProperty);
+            BlurRadiusProperty, FresnelIntensityProperty, OpticsEnabledProperty, StrengthProperty);
     }
 
     public LiquidGlassPreset Preset { get => GetValue(PresetProperty); set => SetValue(PresetProperty, value); }
@@ -84,13 +90,8 @@ public class GlassPanel : Decorator
             return;
         }
 
-        byte tintAlpha = Preset switch
-        {
-            LiquidGlassPreset.Clear => 88,
-            LiquidGlassPreset.Subtle => 112,
-            _ => 128,
-        };
-        Color overlayColor = Color.FromArgb(tintAlpha, 26, 27, 42);
+        byte tone = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Light ? (byte)255 : (byte)32;
+        Color overlayColor = Color.FromArgb((byte)(8 + Strength * 180), tone, tone, tone);
 
         // Drop shadow under the floating surface (drawn first; it sits outside the glass
         // silhouette except for a few pixels, and the shader captures with a small margin).
@@ -103,7 +104,7 @@ public class GlassPanel : Decorator
             Dispersion = (float)Math.Max(0, Dispersion),
             RefractionDistance = (float)Math.Max(0, Refraction),
             IndexOfRefraction = (float)Math.Max(1.0, IndexOfRefraction),
-            BlurRadius = (float)Math.Max(0, BlurRadius),
+            BlurRadius = (float)(BlurRadius + Strength * 14),
             FresnelIntensity = (float)Math.Max(0, FresnelIntensity),
         };
 

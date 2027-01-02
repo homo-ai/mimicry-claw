@@ -84,7 +84,7 @@ internal sealed class LiquidGlassDrawOperation : ICustomDrawOperation
         using (capture)
         {
             long tBlur0 = Stopwatch.GetTimestamp();
-            SKImage? blurredImage = null; // blur engine omitted: Clear preset uses BlurRadius=1 (negligible)
+            using SKImage? blurredImage = Blur(grContext, capture.Image, _params.BlurRadius * capture.Dpr * 0.5f);
             long tBlur1 = Stopwatch.GetTimestamp();
 
             long tComp0 = Stopwatch.GetTimestamp();
@@ -152,6 +152,17 @@ internal sealed class LiquidGlassDrawOperation : ICustomDrawOperation
                 Stopwatch.GetElapsedTime(tBlur0, tBlur1).TotalMilliseconds,
                 Stopwatch.GetElapsedTime(tComp0, tComp1).TotalMilliseconds);
         }
+    }
+
+    private static SKImage? Blur(GRContext gr, SKImage source, float sigma)
+    {
+        if (sigma < 1f) return null;
+        using var target = SKSurface.Create(gr, false, new SKImageInfo(source.Width, source.Height));
+        if (target is null) return null;
+        using var filter = SKImageFilter.CreateBlur(sigma, sigma, SKShaderTileMode.Clamp);
+        using var paint = new SKPaint { ImageFilter = filter };
+        target.Canvas.DrawImage(source, 0, 0, paint);
+        return target.Snapshot();
     }
 
     private void PopulateCommonUniforms(SKRuntimeEffectUniforms u, float dpr)

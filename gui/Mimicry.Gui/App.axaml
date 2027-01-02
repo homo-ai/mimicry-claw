@@ -1,4 +1,4 @@
-<Application xmlns="https://github.com/avaloniaui"
+<Application xmlns="https://github.com/avaloniaui" xmlns:glass="using:Mimicry.Gui.Glass"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Mimicry.Gui.App" RequestedThemeVariant="Dark">
   <Application.Resources>
@@ -7,13 +7,24 @@
     <ResourceDictionary>
       <!-- Override the Fluent accent with Mimicry's soft violet so selection,
            focus and primary buttons match the Liquid Glass material. -->
-      <Color x:Key="SystemAccentColor">#A78BFA</Color>
-      <Color x:Key="SystemAccentColorDark1">#8B6BE0</Color>
-      <Color x:Key="SystemAccentColorDark2">#7355C9</Color>
-      <Color x:Key="SystemAccentColorLight1">#B9A3FF</Color>
-      <Color x:Key="SystemAccentColorLight2">#CBB9FF</Color>
+      <Color x:Key="SystemAccentColor">#0A84FF</Color>
+      <Color x:Key="SystemAccentColorDark1">#0A6FD8</Color>
+      <Color x:Key="SystemAccentColorDark2">#085BB0</Color>
+      <Color x:Key="SystemAccentColorLight1">#409CFF</Color>
+      <Color x:Key="SystemAccentColorLight2">#73B5FF</Color>
+      <x:Double x:Key="GlassStrength">0.1</x:Double>
+      <SolidColorBrush x:Key="ShellBrush" Color="{DynamicResource Shell}" />
+      <SolidColorBrush x:Key="StripBrush" Color="{DynamicResource Strip}" />
+      <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#10808080" />
+      <SolidColorBrush x:Key="ExpanderContentBackground" Color="#08808080" />
+      <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#30808080" />
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+          <Color x:Key="Shell">#CCF5F5F7</Color>
+          <Color x:Key="Back1">#CCE9E4FF</Color>
+          <Color x:Key="Back2">#99DCEBFF</Color>
+          <Color x:Key="Back3">#CCE3F6F5</Color>
+          <Color x:Key="Strip">#80FFFFFF</Color>
           <Color x:Key="CanvasBackground">#F3F6FA</Color>
           <Color x:Key="NavSurface">#EDF2F8</Color>
           <Color x:Key="ElevatedSurface">#FFFFFF</Color>
@@ -35,17 +46,22 @@
           <Color x:Key="NavSelectedText">#1F2A3C</Color>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
+          <Color x:Key="Shell">#66101014</Color>
+          <Color x:Key="Back1">#B31A1A3A</Color>
+          <Color x:Key="Back2">#99102A44</Color>
+          <Color x:Key="Back3">#B30B1A2A</Color>
+          <Color x:Key="Strip">#40000000</Color>
           <Color x:Key="CanvasBackground">#101116</Color>
           <Color x:Key="NavSurface">#15161D</Color>
-          <Color x:Key="ElevatedSurface">#1D1F29</Color>
+          <Color x:Key="ElevatedSurface">#14FFFFFF</Color>
           <Color x:Key="StatusSurface">#12131A</Color>
           <Color x:Key="PrimaryText">#F0EEF6</Color>
           <Color x:Key="SecondaryText">#AAA7B6</Color>
           <Color x:Key="MutedText">#777583</Color>
           <Color x:Key="Border">#30313D</Color>
           <Color x:Key="Separator">#252632</Color>
-          <Color x:Key="Accent">#A78BFA</Color>
-          <Color x:Key="AccentForeground">#101116</Color>
+          <Color x:Key="Accent">#0A84FF</Color>
+          <Color x:Key="AccentForeground">#FFFFFF</Color>
           <Color x:Key="Focus">#B9A3FF</Color>
           <Color x:Key="Success">#65C995</Color>
           <Color x:Key="Warning">#E8B96B</Color>
@@ -152,6 +168,13 @@
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    </Style>
+    <Style Selector="glass|GlassPanel">
+      <Setter Property="Strength" Value="{DynamicResource GlassStrength}" />
+      <Setter Property="Refraction" Value="0.12" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="16" />
     </Style>
   </Application.Styles>
 </Application>
